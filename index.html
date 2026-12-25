@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja" data-host>
+<head>
+<meta charset="utf-8">
+<title>歌詞で韓国語</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="歌詞で韓国語">
+<meta name="theme-color" content="#350820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src blob:; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f16);--ink:light-dark(#23121a,#fbeef3);--sub:light-dark(#6b5560,#c9aebb);--line:light-dark(#ead9e0,#432a36);--soft:light-dark(#fbf1f5,#2b1822);
+--stage:#4a0d2c;--stage2:#350820;--glow:#ffd9e6;--base:light-dark(#1546b8,#9dbcff);--baseb:light-dark(#e8effe,#1e2c52);--end:light-dark(#b8124a,#ff9dbb);--endb:light-dark(#fde8ef,#541a31);--hot:#e0245e;--z:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif;overflow:hidden}
+.ko{font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--soft);padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--base);outline-offset:2px}
+.main{background:var(--hot);color:#fff;font-weight:700}
+svg{width:24px;height:24px;fill:currentColor;display:block}
+h1,h2,p{margin:0}h1{font-size:26px;line-height:1.2}h2{font-size:18px}
+[hidden]{display:none!important}
+.view{height:100%;display:none}.view.on{display:grid}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+#ytbox{display:none;background:#000;height:max(200px,min(56.25vw,26vh))}#ytbox iframe,#ytp{width:100%;height:100%;border:0;display:block}
+body.yt{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr)}body.yt #ytbox{display:block}body.yt .view{min-height:0}
+body.yt #bar .time{display:none}
+#mode2{display:none!important}@media(max-width:819px){body.yt #play{grid-template-rows:auto minmax(116px,29fr) minmax(0,71fr) auto}body.yt #mode{display:none}body.yt #mode2{display:grid!important}body.yt #bar .btns{grid-template-columns:repeat(2,1fr) 64px repeat(3,1fr);gap:2px}body.yt #bar{padding-inline:6px}body.yt #bar .btns button{padding-inline:0;white-space:nowrap}body.yt .ln{padding-block:5px}}
+body.yt #play>header button,body.yt #play>header{min-height:0;padding-block:2px}body.yt #play>header button{min-height:44px}
+body.yt #sl{align-self:start;gap:8px;margin:0 auto}body.yt #tap{min-height:88px}
+#imp ol{margin:0;padding-left:1.4em}#it{min-height:88px;font-size:13px}#iw{font-weight:700;color:var(--base)}
+@media(min-width:820px){#ytbox{height:max(270px,40vh)}}
+</style>
+</head>
+<body>
+<div id="ytbox"><div id="ytp"></div></div>
+
+<style>
+#play{grid-template:auto minmax(0,36fr) minmax(0,64fr) auto/minmax(0,1fr)}
+#play>header{background:var(--stage2);color:#fff;display:flex;align-items:center;gap:4px;padding:4px 8px}
+#play>header button{background:none;padding:8px 10px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+#ttl{flex:1;text-align:center;line-height:1.25}#ttl b,#ttl span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ttl b{font-size:15px}#ttl span{font-size:13px;color:var(--glow)}
+#stage{background:var(--stage);color:#fff;overflow-y:auto;position:relative;overscroll-behavior:contain;scrollbar-width:none}
+#stage::-webkit-scrollbar{display:none}
+.ln{display:block;width:100%;border-radius:0;background:none;color:inherit;text-align:left;padding:8px 16px;opacity:.62;transition:opacity .2s}
+.ln .ws{display:flex;flex-wrap:wrap;gap:2px .5em;align-items:end}
+.ln .w{display:grid;justify-items:center;line-height:1.25}
+.ln .k{font-size:calc(13px*var(--z));color:var(--glow);white-space:nowrap}
+.ln .h{font-size:calc(19px*var(--z));font-weight:500}
+.ln .j{display:block;font-size:calc(14px*var(--z));margin-top:2px}
+.ln.on{opacity:1;background:#64143d}
+.ln.on .h{font-size:calc(27px*var(--z));font-weight:700}.ln.on .k{font-size:calc(14px*var(--z))}.ln.on .j{font-size:calc(17px*var(--z));font-weight:500;color:var(--glow)}
+.nokana .k,.noja .j{display:none}
+#back{position:absolute;right:12px;top:0;z-index:2;background:#fff;color:#4a0d2c;font-weight:700;box-shadow:0 2px 10px #0006}
+#stagebox{position:relative;display:grid;min-height:0;background:var(--stage)}
+#stagebox #back{top:auto;bottom:10px}
+#parts{overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 12px;position:relative}
+#parts>footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px}#parts>footer .key{flex:1 1 190px}#parts>footer button{font-size:14px}
+.pl{display:inline-flex;align-items:center;gap:4px}
+.pat{display:flex;flex-wrap:wrap;gap:4px 14px;background:var(--soft);border-radius:10px;padding:2px 10px;margin-bottom:2px;font-size:calc(14px*var(--z))}
+.pat b{font-size:calc(15px*var(--z))}
+.row:has(+footer){border:0}.row{display:grid;grid-template-columns:minmax(0,1fr) 44px;border-bottom:1px solid var(--line);padding:4px 0 5px;align-items:center}
+.row:last-child{border:0}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;line-height:1.35}
+.top .h{font-size:calc(20px*var(--z));font-weight:700}.top .k{font-size:calc(13px*var(--z));color:var(--sub)}.top .m{font-size:calc(16px*var(--z));font-weight:700}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;margin-top:1px;color:var(--sub)}
+.c{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;border-radius:8px;padding:0 7px;font-size:calc(14px*var(--z));color:var(--ink)}
+.c b{font-size:calc(16px*var(--z))}.c.b{background:var(--baseb)}.c.b b{color:var(--base)}.c.e{background:var(--endb)}.c.e b{color:var(--end)}
+.n{font-size:calc(13px*var(--z));color:var(--sub);margin-top:1px;line-height:1.35}
+.star{background:none;padding:10px;color:var(--sub)}.star svg{fill:none;stroke:currentColor;stroke-width:1.8}.star.on{color:var(--hot)}.star.on svg{fill:currentColor}
+.key{font-size:13px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap}.key i{font-style:normal;font-weight:700}
+.empty{padding:20px 0;color:var(--sub)}.empty button{margin-top:10px;color:#fff}
+#bar{border-top:1px solid var(--line);padding:4px 12px max(8px,env(safe-area-inset-bottom));background:var(--bg)}
+#bar .time{display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--sub)}
+input[type=range]{flex:1;height:32px;accent-color:var(--hot);margin:0}
+#bar .btns{display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;gap:6px;align-items:center;max-width:520px;margin:auto}
+#bar .btns button{padding:4px;display:grid;justify-items:center;font-size:13px;line-height:1.2;background:none}
+#bar .btns .main{background:var(--hot);height:56px;border-radius:28px;align-content:center}#bar .main svg{width:30px;height:30px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:3px;margin:4px auto 0;max-width:520px}
+.seg button{flex:1;background:none;font-size:14px;padding:4px 6px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#ear{display:block;width:100%;max-width:520px;margin:4px auto 0;font-weight:700;font-size:15px}#ear[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#hint{font-size:14px;text-align:center;color:var(--sub);padding:2px 0 4px}
+#strip{background:var(--endb);font-size:14px;padding:6px 16px;display:flex;align-items:center;gap:10px}#strip span{flex:1}#strip button{background:var(--bg);font-size:14px}
+@media(min-width:820px){#play{grid-template:auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr)}#play>header,#bar{grid-column:1/-1}#parts{padding:8px 24px}.ln{padding:12px 32px}:root{--z:1.12}}
+</style>
+<main id="play" class="view" aria-label="再生">
+  <header>
+    <button id="toLib"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.7-1.7L10.9 12l6.3-6.3z"/></svg>曲一覧</button>
+    <div id="ttl"><b></b><span></span></div>
+    <button id="toSet"><span class="ko" style="font-weight:700">가</span>表示</button>
+  </header>
+  <div id="stagebox"><div id="stage"></div><button id="back" hidden>今の行へ戻る</button></div>
+  <section id="parts" aria-label="言葉の分解"></section>
+  <footer id="bar">
+    <div id="strip" hidden></div>
+    <div class="time"><span id="now">0:00</span><input id="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="再生位置"><span id="dur">0:00</span></div>
+    <div class="btns">
+      <button id="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.500 12z"/></svg>前の行</button>
+      <button id="again"><svg viewBox="0 0 24 24"><path d="M12 5V1.500L6.500 6.500 12 11.500V7.500a5 5 0 1 1-5 5H4.500A7.500 7.500 0 1 0 12 5z"/></svg><b id="againb" style="font-size:15px;line-height:24px;white-space:nowrap" hidden>−0.3秒</b>もう一度</button>
+      <button id="pp" class="main" aria-label="再生"></button>
+      <button id="next"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM4 5l10.500 7L4 19z"/></svg>次の行</button>
+      <button id="rate"><b style="font-size:15px;line-height:24px;white-space:nowrap">1.0×</b>速度</button>
+      <button id="mode2"><svg viewBox="0 0 24 24"><path d="M7 7h9v3l5-4-5-4v3H5v7h2zm10 10H8v-3l-5 4 5 4v-3h11v-7h-2z"/></svg><span>通し</span></button>
+    </div>
+    <div class="seg" id="mode" role="group" aria-label="再生のしかた"><button data-m="go">通し</button><button data-m="rep">1行リピート</button><button data-m="stop">1行ずつ停止</button></div>
+    <button id="ear" hidden></button>
+    <p id="hint" hidden>歌とずれたら、今歌っている行をタップ</p>
+  </footer>
+</main>
+
+<style>
+.page{overflow-y:auto;align-content:start;justify-content:center;grid-template-columns:minmax(0,680px);padding:16px 16px 40px;gap:16px}
+.page>header{display:flex;align-items:center;gap:12px}.page>header h1{flex:1}
+.song{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:auto;align-items:center;border-bottom:1px solid var(--line)}
+.song .go{background:none;text-align:left;padding:12px 0;border-radius:0}.song .go b,.song .go span{display:block}.song .go b{font-size:18px}.song .go span{font-size:14px;color:var(--sub)}
+.song .del{padding:8px 10px;white-space:nowrap;background:none;color:var(--sub);font-size:14px}
+.voc{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.voc b{font-size:20px;color:var(--base)}.voc .k{font-size:13px;color:var(--sub);margin-left:8px}.voc p{font-size:14px;color:var(--sub)}.voc .mm{font-size:16px;color:var(--ink);background:none;padding:0;text-align:left;display:block}
+.hide .mm:not(.open){color:transparent;background:var(--soft);border-radius:8px;min-width:140px}
+form{display:grid;gap:18px}label,.lab{display:grid;gap:6px;font-weight:700}label small,.lab small{font-weight:400;color:var(--sub);font-size:14px}
+input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-weight:400}
+textarea{min-height:200px;resize:vertical;font-size:16px;line-height:1.6}
+.lk{min-height:48px;font-weight:700}.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.msg{font-weight:400;font-size:14px;color:var(--sub)}
+#fc button{display:block;width:100%;text-align:left;margin-top:6px;line-height:1.35}#fc b,#fc span{display:block}#fc span{font-size:14px;color:var(--sub)}
+details{font-size:14px;font-weight:400}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--base);font-weight:700}summary::before{content:"＋";margin-right:6px}details[open] summary::before{content:"−"}details ol{margin:0 0 8px;padding-left:22px}
+#new .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#new .two>*{min-height:48px;padding:8px;font-size:15px}#new .two .main{font-size:14px;padding:8px 4px}.lk,#fw{display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--ink);text-decoration:none}
+.pick{display:grid;gap:8px}.pick label{grid-template-columns:24px minmax(0,1fr);align-items:start;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}.pick label:has(input:checked){border-color:var(--hot);background:var(--soft)}
+input[type=radio]{width:20px;height:20px;accent-color:var(--hot);margin:2px 0}
+.err{color:var(--end);font-weight:700}
+</style>
+<main id="lib" class="view page">
+  <header><h1>歌詞で韓国語</h1><button id="add" class="main">曲を追加</button></header>
+  <div class="seg" id="tab" style="margin:0;max-width:none"><button data-t="songs">曲</button><button data-t="voc">単語帳</button></div>
+  <button id="inst" class="main" hidden></button>
+  <p id="libmsg" role="status" hidden></p>
+  <section id="list"></section>
+</main>
+
+<main id="new" class="view page">
+  <header><h1>曲を追加</h1><button id="cancel">やめる</button></header>
+  <form id="imp">
+    <p>先に「歌詞で韓国語」のツールで歌詞を解析し、曲一覧の「書き出す」を押してコピーしておきます。</p>
+    <div class="lab"><label for="it">書き出した曲</label>
+      <button type="button" id="ib">コピーした曲を貼り付ける</button>
+      <textarea id="it" spellcheck="false" autocomplete="off"></textarea><p id="iw" hidden></p></div>
+    <div class="lab"><label for="iu">YouTubeのリンク<small>YouTubeの「共有」からコピーしたリンク</small><input id="iu" type="text" inputmode="url" autocomplete="off"></label><a id="iy" class="lk" target="_blank" rel="noopener" hidden>YouTubeでこの曲を探す</a></div>
+    <p id="im" class="err" role="alert" hidden></p>
+    <button class="main">この曲を追加する</button>
+    <p style="font-size:14px;color:var(--sub)">曲と歌詞はこの端末の中だけに保存され、サーバーには送られません。</p>
+  </form>
+  <form id="f" hidden>
+    <div class="lab"><label for="fq">曲を探す<small>曲名、またはApple Musicの共有リンクを入れる</small></label>
+      <div class="find"><input id="fq" type="text" autocomplete="off" enterkeyhint="search"><button type="button" id="fs" class="main">探す</button></div>
+      <p id="fm" role="status" class="msg" hidden></p><div id="fc"></div></div>
+    <label for="ft">曲名<input id="ft" type="text" autocomplete="off"></label>
+    <label for="fa">アーティスト（なくてもよい）<input id="fa" type="text" autocomplete="off"></label>
+    <div class="lab"><span id="fll">韓国語の歌詞</span>
+      <a id="fam" class="lk" target="_blank" rel="noopener">Apple Musicで曲を開く</a>
+      <button type="button" id="fv" class="main">画面収録から歌詞と時間を読み込む</button>
+      <input id="fvi" type="file" accept="video/*" hidden>
+      <details><summary>画面収録の撮り方</summary><ol><li>スマホの画面収録（画面録画）を始める。ここだけは手で押します</li><li>この画面に戻り「Apple Musicで曲を開く」を押す</li><li>歌詞画面を出して頭から流し、触らずに最後の行まで待つ</li><li>収録を止めてここに戻り、赤いボタンで動画を選ぶ</li></ol><p>PC用の録画ページで撮った動画も、このボタンで選べます。収録に最初に映るこの画面は、歌詞ではないので読み飛ばします。</p><p>歌詞が1行ずつ光って進む曲なら、時間合わせも済みます。動画はこの端末の中で処理し、要所の画面だけをClaudeに送ります。</p></details>
+      <div class="two"><button type="button" id="fo">スクショから読み込む</button><a id="fw" target="_blank" rel="noopener">歌詞を検索する</a></div>
+      <input id="fi" type="file" accept="image/*" multiple hidden>
+      <small id="fom" role="status">スクショは、歌詞画面を少しずつスクロールして撮ったものをまとめて選べます。検索した歌詞ページは、丸ごとコピーして下に貼れば、韓国語の歌詞だけを自動で残します。</small>
+      <textarea id="fl" class="ko" spellcheck="false" aria-labelledby="fll"></textarea></div>
+    <div class="lab">曲の流し方
+      <div class="pick">
+        <label><input type="radio" name="src" value="ext" id="r1" checked><span>Apple MusicやYouTubeで流す<small style="display:block">曲は別アプリや別の端末で流し、この画面は歌詞を時間どおりに流します</small></span></label>
+        <label><input type="radio" name="src" value="file" id="r2"><span>手持ちの音源ファイルを使う<small style="display:block">速度変更と1行リピートが使えます。Apple Musicでダウンロードした曲は保護つきのため使えません</small></span></label>
+      </div>
+      <input id="ff" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.flac,.ogg" hidden>
+      <button type="button" id="fb" hidden>音源ファイルを選ぶ</button>
+    </div>
+    <p id="ferr" class="err" role="alert" hidden></p>
+    <button class="main" id="fgo">歌詞を解析する</button>
+    <p style="font-size:14px;color:var(--sub)">解析にはご自身のClaudeの利用枠を使います。同じ行は1回だけ解析します。</p>
+  </form>
+</main>
+
+<style>
+#sync{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);background:var(--stage);color:#fff}
+#sync>header{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--stage2)}#sync>header h2{flex:1}
+#sync button{background:#ffffff24}#sync .main{background:var(--hot)}
+#sl{padding:12px 16px;overflow:auto;align-self:center;display:grid;gap:14px;max-width:720px;width:100%;margin:auto}
+#sl .p{opacity:.6;font-size:16px}#sl .c0{font-size:14px;color:var(--glow)}#sl .cur .h{font-size:30px;font-weight:700;line-height:1.3}#sl .cur .k{color:var(--glow);font-size:16px}
+#sync footer{padding:8px 16px max(16px,env(safe-area-inset-bottom));display:grid;gap:10px;max-width:720px;width:100%;margin:auto}
+#tap{min-height:120px;font-size:20px;border-radius:20px}
+#sync .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#st{font-variant-numeric:tabular-nums}
+dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;padding:16px 16px max(20px,env(safe-area-inset-bottom));max-height:88%;overflow:auto}
+dialog::backdrop{background:#1a040fb0}
+dialog .in{display:grid;gap:14px}dialog .hd{display:flex;align-items:center;gap:8px}dialog .hd h2{flex:1}
+.opt{display:grid;gap:6px;font-weight:700;font-size:15px}.opt .seg{margin:0;max-width:none}
+.adj{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;font-weight:400}
+@media(min-width:820px){dialog{border-radius:20px;margin:auto}}
+</style>
+<main id="sync" class="view">
+  <header><button id="sx">あとで</button><h2>時間合わせ</h2><span id="st"></span></header>
+  <div id="sl"></div>
+  <footer>
+    <button id="tap" class="main"></button>
+    <button id="sear"></button>
+    <div class="two"><button id="undo">1行もどす</button><button id="b5">5秒もどす</button></div>
+  </footer>
+</main>
+
+<dialog id="dlg" aria-label="設定"><div class="in" id="dl"></div></dialog>
+
+<script src="kana.js"></script>
+<script src="demo.js"></script>
+<script src="stub.js"></script>
+<script src="yt.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

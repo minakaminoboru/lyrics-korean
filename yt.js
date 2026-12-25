@@ -1,0 +1,116 @@
+'use strict';
+// YouTubeの動画と連動する部分と、曲の書き出し・取り込み。app.js より先に読み込む
+const HOST = 'host' in document.documentElement.dataset; // 自分のサーバーに置いたYouTube版
+const isYT = () => song?.src === 'yt';
+const yt = { p: null, ok: false, st: -1, last: 0, at: 0, hold: 0, pend: null, raw: null };
+const ytck = {
+  now() {
+    const n = performance.now(), run = yt.st === 1 ? Math.min(1.5, (n - yt.at) / 1000) * pref.rate : 0, guess = yt.last + run;
+    if (!yt.ok || yt.pend != null) return guess;
+    const v = yt.p.getCurrentTime() || 0;
+    if (n < yt.hold && Math.abs(v - guess) > .8) return guess; // 移動の直後は古い位置が返ることがある
+    if (v !== yt.raw) { yt.raw = v; yt.last = v; yt.at = n; return v; } // 位置は飛び飛びに更新されるので、間は時計で補う
+    return guess;
+  },
+  playing: () => yt.st === 1,
+  play() { if (!yt.ok) return; yt.p.playVideo(); clearTimeout(yt.tm); yt.tm = setTimeout(() => { if (isYT() && yt.st !== 1 && yt.st !== 3 && !yt.bad) say('動画の中の再生ボタンを押してください。', song.need ? 'align' : ''); }, 2500); },
+  pause() { if (yt.ok) yt.p.pauseVideo(); },
+  seek(t) { t = Math.max(0, t); yt.last = t; yt.at = performance.now(); yt.hold = yt.at + 1500; if (!yt.ok || yt.st === -1 || yt.st === 5) yt.pend = t; else yt.p.seekTo(t, true); },
+  dur: () => (yt.ok && yt.p.getDuration()) || (song.lines.at(-1)?.t ?? 0) + (song.off || 0) + 6
+};
+const vidOf = s => (/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})(?![\w-])/.exec(s) || /^\s*([\w-]{11})\s*$/.exec(s) || [])[1] || '';
+let ytP = null;
+function ytState(e) {
+  yt.at = performance.now(); yt.st = e.data; if (!isYT()) { if (e.data === 1) yt.p.pauseVideo(); return; }
+  if (e.data === 1) {
+    clearTimeout(yt.tm); if (yt.p.getPlaybackRate() !== pref.rate) yt.p.setPlaybackRate(pref.rate);
+    const t = yt.pend; yt.pend = null; if (t > .5 && Math.abs(yt.p.getCurrentTime() - t) > 1) ytck.seek(t);
+    if (/再生ボタン/.test($('strip').textContent)) song.need ? askAlign() : hush();
+    follow = true; stopped = false;
+    if (timed() && pref.mode !== 'go') { const n = ck.now(); if (n < start(loopI) - .3 || n >= end(loopI)) loopI = Math.max(0, idxAt(n)); }
+  }
+  if (e.data === 0 && view === 'play' && timed() && pref.mode === 'rep') { ck.seek(start(loopI)); ck.play(); }
+  view === 'sync' ? drawSync() : view === 'play' && drawBar();
+}
+function ytError(c) {
+  yt.bad = true; clearTimeout(yt.tm); if (view === 'sync') $('sx').click();
+  say(c === 101 || c === 150 ? 'この動画は、YouTube以外のページでは再生できない設定です。同じ曲の別の動画を選んでください。' : c === 100 ? 'この動画は見つかりません。削除されたか、非公開です。' : c === 153 ? 'YouTubeがこのページを確認できませんでした。サーバーに置いたページを https で開いてください。' : '動画を再生できませんでした。', 'vid');
+}
+function ytLoad(id) {
+  yt.st = -1; yt.last = 0; yt.raw = null; yt.pend = null; yt.bad = false; clearTimeout(yt.tm);
+  ytP ||= new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytP = null; no(); }; document.head.append(s); });
+  ytP.then(() => {
+    if (!isYT() || song.vid !== id) return;
+    if (yt.ok) return yt.p.cueVideoById(id);
+    if (yt.p) return;
+    yt.p = new YT.Player('ytp', { width: '100%', height: '100%', videoId: id, playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: {
+      onReady() { yt.ok = true; yt.p.setPlaybackRate(pref.rate); if (isYT()) { if (song.vid !== id) yt.p.cueVideoById(song.vid); view === 'sync' ? drawSync() : drawBar(); } },
+      onStateChange: ytState,
+      onPlaybackRateChange(e) { if (isYT() && [.5, .75, 1].includes(e.data)) { yt.last = yt.p.getCurrentTime(); yt.at = performance.now(); pref.rate = e.data; drawBar(); } },
+      onError: e => ytError(e.data)
+    } });
+  }, () => say('YouTubeを読み込めませんでした。通信を確認して、ページを開き直してください。'));
+}
+// 別の音源で合わせた時間を、この動画に合わせる：1行目の歌い出しで1回押す
+function askAlign() { song.need = true; say('動画を再生し、1行目の歌い出しで押してください。', 'align'); }
+function alignNow() {
+  if (!ck.playing()) return ck.play();
+  song.off = Math.round((ck.now() - .12 - song.lines[0].t) * 100) / 100; delete song.need; saveSong(); hush(); follow = true; tick(); drawBar();
+}
+function vidSheet() { sheet = 'vid'; $('dl').innerHTML = hd('動画を変える') + '<label for="xv">YouTubeのリンク<input id="xv" type="text" inputmode="url" autocomplete="off"></label><button class="main" data-a="setvid">この動画にする</button><p class="err" id="xe" hidden>YouTubeの動画のリンクを入れてください。</p>'; }
+function setVid() { const v = vidOf($('xv').value); if (!v) { $('xe').hidden = false; return; } song.vid = v; if (timed()) song.need = true; saveSong(); dlg.close(); openSong(song.id); }
+
+/* ---------- 書き出しと取り込み ---------- */
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
+// 展開後が8MBを超えたら打ち切る（小さく見せかけた巨大データへの備え）
+async function inflate(u) {
+  const r = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), a = []; let n = 0;
+  for (; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 8e6) { r.cancel().catch(() => { }); throw new Error('none'); } a.push(value); }
+  return new Uint8Array(await new Blob(a).arrayBuffer());
+}
+async function pack(id) {
+  const s = mem['s-' + id], a = loadAn(id), o = { id, title: s.title, artist: s.artist, vid: s.need ? '' : s.vid || '', lines: s.lines.map(l => ({ x: l.x, t: l.t == null ? null : Math.round((l.t + (s.off || 0)) * 100) / 100 })), an: [...new Set(s.lines.map(l => l.x))].map(x => a[x]).filter(Boolean) };
+  const u = new TextEncoder().encode(JSON.stringify(o));
+  return self.CompressionStream ? 'KASHI1:' + b64(await pipe(u, new CompressionStream('deflate-raw'))) : 'KASHI0:' + b64(u);
+}
+async function unpack(t) {
+  if (t.length > 2e6) throw new Error('none'); // 大きすぎるデータは開かない
+  const m = /KASHI([01]):([A-Za-z0-9+/=\s]+)/.exec(t); if (!m) throw new Error('none');
+  let u = Uint8Array.from(atob(m[2].replace(/\s/g, '')), c => c.charCodeAt(0)); if (m[1] === '1') u = await inflate(u);
+  const o = JSON.parse(new TextDecoder().decode(u)); if (!Array.isArray(o.lines) || !o.lines.length) throw new Error('none'); return o;
+}
+async function exportSong(id, b) {
+  const text = pack(id); let ok = false;
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]); ok = true; } catch { try { await navigator.clipboard.writeText(await text); ok = true; } catch { } }
+  if (ok) { b.textContent = 'コピー済み'; setTimeout(() => { if (b.isConnected) b.textContent = '書き出す'; }, 2500); return; }
+  sheet = 'exp'; $('dl').innerHTML = hd('曲を書き出す') + '<p>下の文字を全部選んでコピーし、YouTube版のページに貼ってください。</p><textarea id="xt" readonly></textarea>'; $('xt').value = await text; dlg.showModal(); $('xt').select();
+}
+function hostBoot() {
+  const m = $('im'), err = t => { m.hidden = !t; m.textContent = t; }, S = (v, n) => String(v ?? '').slice(0, n), A = v => Array.isArray(v) ? v : [];
+  $('ib').onclick = async () => { try { $('it').value = await navigator.clipboard.readText(); $('it').dispatchEvent(new Event('input')); } catch { err('下の欄を長押しして「ペースト」を選んでください。'); } };
+  $('it').oninput = async () => {
+    $('iw').hidden = $('iy').hidden = true; if (!$('it').value.trim()) return err('');
+    try {
+      const o = await unpack($('it').value); err(''); $('iw').hidden = $('iy').hidden = false;
+      $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
+      $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.title, o.artist].join(' ')); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid;
+    } catch { err('曲のデータとして読めません。ツールの「書き出す」でコピーした文字を貼ってください。'); }
+  };
+  $('imp').onsubmit = async e => {
+    e.preventDefault(); let o; try { o = await unpack($('it').value); } catch { return err('先に、書き出した曲を貼り付けてください。'); }
+    const vid = vidOf($('iu').value); if (!vid) return err('YouTubeの動画のリンクを入れてください。');
+    const id = S(o.id, 40).replace(/\W/g, '') || Date.now().toString(36), old = mem['s-' + id];
+    const lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return err('歌詞が入っていません。');
+    const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines };
+    // 同じ曲を入れ直したときは、この動画に合わせた時間を残す
+    if (old && old.vid === vid && old.lines.length === lines.length && old.lines.every((l, i) => l.x === lines[i].x && l.t != null)) { s.lines = old.lines; s.off = old.off || 0; if (old.need) s.need = true; }
+    else if (lines.every(l => l.t != null) && o.vid !== vid) s.need = true;
+    const an = A(o.an).filter(a => a && Array.isArray(a.w)).map(a => ({ x: S(a.x, 400), ja: S(a.ja, 300), g: A(a.g).map(g => ({ f: S(g.f, 40), m: S(g.m, 60) })), w: a.w.map(w => w && { m: S(w.m, 60), b: S(w.b, 40), bm: S(w.bm, 60), n: S(w.n, 90), p: S(w.p, 40), e: A(w.e).map(x => ({ f: S(x.f, 24), m: S(x.m, 40) })) }) }));
+    Object.keys(mem).filter(k => mem[k].type === 'a' && mem[k].song === id).forEach(k => delete mem[k]); mem['a-' + id] = { type: 'a', song: id, items: an };
+    try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
+    $('imp').reset(); $('iw').hidden = $('iy').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
+  };
+  $('mode2').onclick = () => { const o = ['go', 'rep', 'stop']; $('mode').querySelector(`[data-m=${o[(o.indexOf(pref.mode) + 1) % 3]}]`).click(); };
+  navigator.storage?.persist?.().catch(() => { });
+}
