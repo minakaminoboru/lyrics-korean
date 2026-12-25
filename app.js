@@ -404,6 +404,7 @@ let tab = 'songs', hideMean = false;
 function drawLib() {
   $('tab').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab));
   const L = $('list');
+  if (HOST) $('guide').hidden = tab !== 'songs' || loaded !== true || songs().length > 0;
   if (tab === 'voc') {
     L.className = hideMean ? 'hide' : '';
     L.innerHTML = vocab.length ? `<button data-a="hide" style="margin-bottom:8px">${hideMean ? '意味を全部見せる' : '意味を隠して覚える'}</button>` + vocab.map((v, i) => `<div class="voc"><div><b class="ko">${esc(v.b)}</b><span class="k">${esc(Kana.read(v.b))}</span><button class="mm" data-a="open">${esc(v.bm)}</button><p class="ko">${esc(v.x)}</p></div><button class="star on" data-un="${i}" aria-label="${esc(v.b)}を単語帳から外す">${IC.star}</button></div>`).join('')

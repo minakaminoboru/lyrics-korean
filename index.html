@@ -41,7 +41,7 @@ body.yt #bar .time{display:none}
 #mode2{display:none!important}@media(max-width:819px){body.yt #play{grid-template-rows:auto minmax(116px,29fr) minmax(0,71fr) auto}body.yt #mode{display:none}body.yt #mode2{display:grid!important}body.yt #bar .btns{grid-template-columns:repeat(2,1fr) 64px repeat(3,1fr);gap:2px}body.yt #bar{padding-inline:6px}body.yt #bar .btns button{padding-inline:0;white-space:nowrap}body.yt .ln{padding-block:5px}}
 body.yt #play>header button,body.yt #play>header{min-height:0;padding-block:2px}body.yt #play>header button{min-height:44px}
 body.yt #sl{align-self:start;gap:8px;margin:0 auto}body.yt #tap{min-height:88px}
-#imp ol{margin:0;padding-left:1.4em}#it{min-height:88px;font-size:13px}#iw{font-weight:700;color:var(--base)}
+#imp ol{margin:0;padding-left:1.4em}#it{min-height:88px}#guide{display:grid;gap:12px;background:var(--soft);border-radius:12px;padding:16px}#guide ol{margin:0;padding-left:1.4em}#guide .lk{background:var(--hot);color:#fff}#iw{font-weight:700;color:var(--base)}
 @media(min-width:820px){#ytbox{height:max(270px,40vh)}}
 </style>
 </head>
@@ -146,15 +146,22 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--hot);margin:2px 0}
   <div class="seg" id="tab" style="margin:0;max-width:none"><button data-t="songs">曲</button><button data-t="voc">単語帳</button></div>
   <button id="inst" class="main" hidden></button>
   <p id="libmsg" role="status" hidden></p>
+  <section id="guide" hidden>
+    <h2>まだ曲がありません</h2>
+    <ol><li>下のボタンでClaude版を開き、曲を作る</li><li>Claude版の曲一覧で「書き出す」を押す</li><li>ここに戻り「曲を追加」を押して貼り付ける</li></ol>
+    <a class="lk" href="https://claude.ai/artifact/D3WinPgKGxVRtG9GSWz3vo" target="_blank" rel="noopener">Claude版を開く</a>
+    <p class="msg">先に試したいときは、下の見本曲を押してください。</p>
+  </section>
   <section id="list"></section>
 </main>
 
 <main id="new" class="view page">
   <header><h1>曲を追加</h1><button id="cancel">やめる</button></header>
   <form id="imp">
-    <p>先に「歌詞で韓国語」のツールで歌詞を解析し、曲一覧の「書き出す」を押してコピーしておきます。</p>
-    <div class="lab"><label for="it">書き出した曲</label>
-      <button type="button" id="ib">コピーした曲を貼り付ける</button>
+    <ol><li>Claude版で曲を作る</li><li>Claude版の曲一覧で「書き出す」を押す</li><li>ここに戻り「Claudeで作った曲を貼り付ける」を押す</li></ol>
+    <a class="lk" href="https://claude.ai/artifact/D3WinPgKGxVRtG9GSWz3vo" target="_blank" rel="noopener">Claude版を開く</a>
+    <div class="lab"><label for="it">Claudeで作った曲</label>
+      <button type="button" id="ib">Claudeで作った曲を貼り付ける</button>
       <textarea id="it" spellcheck="false" autocomplete="off"></textarea><p id="iw" hidden></p></div>
     <div class="lab"><label for="iu">YouTubeのリンク<small>YouTubeの「共有」からコピーしたリンク</small><input id="iu" type="text" inputmode="url" autocomplete="off"></label><a id="iy" class="lk" target="_blank" rel="noopener" hidden>YouTubeでこの曲を探す</a></div>
     <p id="im" class="err" role="alert" hidden></p>

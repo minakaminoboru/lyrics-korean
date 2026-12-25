@@ -95,10 +95,10 @@ function hostBoot() {
       const o = await unpack($('it').value); err(''); $('iw').hidden = $('iy').hidden = false;
       $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
       $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.title, o.artist].join(' ')); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid;
-    } catch { err('曲のデータとして読めません。ツールの「書き出す」でコピーした文字を貼ってください。'); }
+    } catch { err('曲のデータとして読めません。Claude版の曲一覧で「書き出す」を押してから、もう一度貼ってください。'); }
   };
   $('imp').onsubmit = async e => {
-    e.preventDefault(); let o; try { o = await unpack($('it').value); } catch { return err('先に、書き出した曲を貼り付けてください。'); }
+    e.preventDefault(); let o; try { o = await unpack($('it').value); } catch { return err('先に、Claudeで作った曲を貼り付けてください。'); }
     const vid = vidOf($('iu').value); if (!vid) return err('YouTubeの動画のリンクを入れてください。');
     const id = S(o.id, 40).replace(/\W/g, '') || Date.now().toString(36), old = mem['s-' + id];
     const lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return err('歌詞が入っていません。');
