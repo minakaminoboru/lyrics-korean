@@ -131,11 +131,21 @@ async function exportSong(id, b) {
 function hostBoot() {
   const m = $('im'), err = t => { m.hidden = !t; m.textContent = t; }, S = (v, n) => String(v ?? '').slice(0, n), A = v => Array.isArray(v) ? v : [];
   $('ib').onclick = async () => { try { $('it').value = await navigator.clipboard.readText(); $('it').dispatchEvent(new Event('input')); } catch { err('下の欄を長押しして「ペースト」を選んでください。'); } };
+  // 題名と投稿主はYouTubeの公開情報で確かめる（Claudeの読み取りは違うことがある）。送るのは動画の番号だけ
+  const seen = {}, about = v => seen[v] ||= (async () => {
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v), { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+      if (r.status === 401 || r.status === 403) return { ng: true, msg: 'YouTubeの外では再生できない動画です' }; if (r.status === 400 || r.status === 404) return { ng: true, msg: '削除されたか、非公開の動画です' }; if (!r.ok) throw 0;
+      const d = await r.json(); return { t: S(d.title, 160), msg: '投稿主：' + (S(d.author_name, 80) || '不明') };
+    } catch { delete seen[v]; return { msg: '投稿主を確認できませんでした' }; }
+  })();
   // Claude版が見つけた動画の候補。押すとリンクの欄に入る
   const drawCand = a => {
     const L = a.map(c => ({ v: vidOf(S(c?.v, 11)), t: S(c?.t, 160), c: S(c?.c, 80) })).filter(c => c.v && c.t).slice(0, 8), box = $('ivl'); box.textContent = '';
     $('iv').hidden = !L.length; $('iy').textContent = L.length ? 'ほかの動画をYouTubeで探す' : 'YouTubeでこの曲を探す';
-    L.forEach(c => { const e = document.createElement('button'), t = document.createElement('b'), n = document.createElement('span'); e.type = 'button'; e.dataset.v = c.v; t.textContent = c.t; n.textContent = c.c; e.append(t, n); e.onclick = () => { $('iu').value = 'https://youtu.be/' + c.v; err(''); mark(); }; box.append(e); }); mark();
+    L.forEach(c => { const e = document.createElement('button'), g = document.createElement('img'), w = document.createElement('div'), t = document.createElement('b'), n = document.createElement('span'); e.type = 'button'; e.dataset.v = c.v;
+      g.alt = ''; g.width = 128; g.height = 72; g.referrerPolicy = 'no-referrer'; g.onerror = () => { g.style.visibility = 'hidden'; }; g.src = `https://i.ytimg.com/vi/${c.v}/mqdefault.jpg`;
+      t.textContent = c.t; n.textContent = '投稿主を確認しています'; w.append(t, n); e.append(g, w); about(c.v).then(d => { if (d.t) t.textContent = d.t; n.textContent = d.msg; if (d.ng) { e.disabled = true; if (vidOf($('iu').value) === c.v) { $('iu').value = ''; mark(); } } }); e.onclick = () => { $('iu').value = 'https://youtu.be/' + c.v; err(''); mark(); }; box.append(e); }); mark();
   };
   const mark = () => { const v = vidOf($('iu').value); for (const e of $('ivl').children) e.setAttribute('aria-pressed', String(e.dataset.v === v)); };
   $('iu').addEventListener('input', mark);

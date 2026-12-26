@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src blob:; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com/vi/; media-src blob:; manifest-src 'self'; connect-src https://www.youtube.com/oembed; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -144,7 +144,7 @@ form{display:grid;gap:18px}label,.lab{display:grid;gap:6px;font-weight:700}label
 input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-weight:400}
 textarea{min-height:200px;resize:vertical;font-size:16px;line-height:1.6}
 .lk{min-height:48px;font-weight:700}.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.msg{font-weight:400;font-size:14px;color:var(--sub)}
-#ivl{display:grid;gap:6px}#ivl button{display:block;width:100%;text-align:left;line-height:1.35;border:2px solid transparent;overflow-wrap:anywhere}#ivl button[aria-pressed=true]{border-color:var(--hot)}#ivl b,#ivl span{display:block}#ivl span{font-size:14px;color:var(--sub)}#ivt small{display:block}
+#ivl{display:grid;gap:6px}#ivl button{display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px;align-items:center;padding:8px;width:100%;text-align:left;line-height:1.35;border:2px solid transparent;overflow-wrap:anywhere}#ivl button[aria-pressed=true]{border-color:var(--hot)}#ivl img{width:128px;height:72px;object-fit:cover;border-radius:8px;background:var(--line)}#ivl button:disabled{opacity:.55}#ivl b,#ivl span{display:block}#ivl b{font-size:15px}#ivl span{font-size:14px;color:var(--sub)}#ivt small{display:block}
 #fc button{display:block;width:100%;text-align:left;margin-top:6px;line-height:1.35}#fc b,#fc span{display:block}#fc span{font-size:14px;color:var(--sub)}
 details{font-size:14px;font-weight:400}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--base);font-weight:700}summary::before{content:"＋";margin-right:6px}details[open] summary::before{content:"−"}details ol{margin:0 0 8px;padding-left:22px}
 #new .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#new .two>*{min-height:48px;padding:8px;font-size:15px}#new .two .main{font-size:14px;padding:8px 4px}.lk,#fw{display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--ink);text-decoration:none}
