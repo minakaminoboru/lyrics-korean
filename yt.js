@@ -131,17 +131,25 @@ async function exportSong(id, b) {
 function hostBoot() {
   const m = $('im'), err = t => { m.hidden = !t; m.textContent = t; }, S = (v, n) => String(v ?? '').slice(0, n), A = v => Array.isArray(v) ? v : [];
   $('ib').onclick = async () => { try { $('it').value = await navigator.clipboard.readText(); $('it').dispatchEvent(new Event('input')); } catch { err('下の欄を長押しして「ペースト」を選んでください。'); } };
+  // Claude版が見つけた動画の候補。押すとリンクの欄に入る
+  const drawCand = a => {
+    const L = a.map(c => ({ v: vidOf(S(c?.v, 11)), t: S(c?.t, 160), c: S(c?.c, 80) })).filter(c => c.v && c.t).slice(0, 8), box = $('ivl'); box.textContent = '';
+    $('iv').hidden = !L.length; $('iy').textContent = L.length ? 'ほかの動画をYouTubeで探す' : 'YouTubeでこの曲を探す';
+    L.forEach(c => { const e = document.createElement('button'), t = document.createElement('b'), n = document.createElement('span'); e.type = 'button'; e.dataset.v = c.v; t.textContent = c.t; n.textContent = c.c; e.append(t, n); e.onclick = () => { $('iu').value = 'https://youtu.be/' + c.v; err(''); mark(); }; box.append(e); }); mark();
+  };
+  const mark = () => { const v = vidOf($('iu').value); for (const e of $('ivl').children) e.setAttribute('aria-pressed', String(e.dataset.v === v)); };
+  $('iu').addEventListener('input', mark);
   $('it').oninput = async () => {
-    $('iw').hidden = $('iy').hidden = true; if (!$('it').value.trim()) return err('');
+    $('iw').hidden = $('iy').hidden = $('iv').hidden = true; if (!$('it').value.trim()) return err('');
     try {
       const o = await unpack($('it').value); err(''); $('iw').hidden = $('iy').hidden = false;
       $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
-      $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.title, o.artist].join(' ')); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid;
+      $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.artist, o.title, 'Official Audio'].filter(Boolean).join(' ')); drawCand(A(o.cand)); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid; mark();
     } catch { err('曲のデータとして読めません。Claude版の曲一覧で「書き出す」を押してから、もう一度貼ってください。'); }
   };
   $('imp').onsubmit = async e => {
     e.preventDefault(); let o; try { o = await unpack($('it').value); } catch { return err('先に、Claudeで作った曲を貼り付けてください。'); }
-    const vid = vidOf($('iu').value); if (!vid) return err('YouTubeの動画のリンクを入れてください。');
+    const vid = vidOf($('iu').value); if (!vid) return err($('iv').hidden ? 'YouTubeの動画のリンクを入れてください。' : '動画を1つ選んでください。');
     const id = S(o.id, 40).replace(/\W/g, '') || Date.now().toString(36), old = mem['s-' + id];
     const lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return err('歌詞が入っていません。');
     const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines };
@@ -151,7 +159,7 @@ function hostBoot() {
     const an = A(o.an).filter(a => a && Array.isArray(a.w)).map(a => ({ x: S(a.x, 400), ja: S(a.ja, 300), g: A(a.g).map(g => ({ f: S(g.f, 40), m: S(g.m, 60) })), w: a.w.map(w => w && { m: S(w.m, 60), b: S(w.b, 40), bm: S(w.bm, 60), n: S(w.n, 90), p: S(w.p, 40), e: A(w.e).map(x => ({ f: S(x.f, 24), m: S(x.m, 40) })) }) }));
     Object.keys(mem).filter(k => mem[k].type === 'a' && mem[k].song === id).forEach(k => delete mem[k]); mem['a-' + id] = { type: 'a', song: id, items: an };
     try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
-    $('imp').reset(); $('iw').hidden = $('iy').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
+    $('imp').reset(); $('iw').hidden = $('iy').hidden = $('iv').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
   };
   $('toFix').onclick = fixOpen; $('fixe').onclick = () => fixEnd('直した時間は保存してあります。'); $('fixu').onclick = fixUndo;
   $('fixb').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fixTap(); }); $('fixb').onclick = e => { if (e.detail === 0) fixTap(); };
