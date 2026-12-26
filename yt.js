@@ -25,11 +25,11 @@ function ytState(e) {
   if (e.data === 1) {
     clearTimeout(yt.tm); if (yt.p.getPlaybackRate() !== pref.rate) yt.p.setPlaybackRate(pref.rate);
     const t = yt.pend; yt.pend = null; if (t > .5 && Math.abs(yt.p.getCurrentTime() - t) > 1) ytck.seek(t);
-    if (/再生ボタン/.test($('strip').textContent)) song.need ? askAlign() : hush();
+    if (/再生ボタン/.test($('strip').textContent)) song.need && !fix ? askAlign() : hush();
     follow = true; stopped = false;
-    if (timed() && pref.mode !== 'go') { const n = ck.now(); if (n < start(loopI) - .3 || n >= end(loopI)) loopI = Math.max(0, idxAt(n)); }
+    if (timed() && !fix && pref.mode !== 'go') { const n = ck.now(); if (n < start(loopI) - .3 || n >= end(loopI)) loopI = Math.max(0, idxAt(n)); }
   }
-  if (e.data === 0 && view === 'play' && timed() && pref.mode === 'rep') { ck.seek(start(loopI)); ck.play(); }
+  if (e.data === 0 && view === 'play' && !fix && timed() && pref.mode === 'rep') { ck.seek(start(loopI)); ck.play(); }
   view === 'sync' ? drawSync() : view === 'play' && drawBar();
 }
 function ytError(c) {
@@ -59,6 +59,48 @@ function alignNow() {
 }
 function vidSheet() { sheet = 'vid'; $('dl').innerHTML = hd('動画を変える') + '<label for="xv">YouTubeのリンク<input id="xv" type="text" inputmode="url" autocomplete="off"></label><button class="main" data-a="setvid">この動画にする</button><p class="err" id="xe" hidden>YouTubeの動画のリンクを入れてください。</p>'; }
 function setVid() { const v = vidOf($('xv').value); if (!v) { $('xe').hidden = false; return; } song.vid = v; if (timed()) song.need = true; saveSong(); dlg.close(); openSong(song.id); }
+
+/* ---------- タイミングを直す：動画に合わせて押すたびに、その行の時間をすぐ保存する ---------- */
+let fix = null; // n:次に押す行, h:1行もどす用の記録, t:前回見た位置
+const r2 = n => Math.round(n * 100) / 100;
+function fixOpen() { if (!timed()) return openSync(); hush(); stopped = false; fix = { n: cur, h: [], t: ck.now() }; $('fixs').textContent = '直したい行を押すと、その少し前から始まります。'; fixAt(cur); }
+function fixEnd(msg) {
+  if (!fix) return; fix = null; document.body.classList.remove('fixing'); $('stage').querySelector('.nx')?.classList.remove('nx');
+  $('stage').children[cur]?.classList.add('on'); loopI = cur; drawBar(); if (msg) say(msg); else if (song.need) askAlign();
+}
+function fixAt(i) { fix.n = i; if (!song.need) { fix.t = Math.max(0, start(i) - 3); ck.seek(fix.t); } fixDraw(); }
+function fixFrom(t) { fix.t = t; if (!song.need) fix.n = Math.min(song.lines.length - 1, idxAt(t) + 1); fixDraw(); }
+function fixTick(t) { if (ck.playing()) { if (Math.abs(t - fix.t) > 1.5) fixFrom(t); fix.t = t; } }
+function fixTap() {
+  if (!ck.playing()) { ck.play(); return drawBar(); }
+  const L = song.lines, i = fix.n, v = Math.max(0, ck.now() - .12);
+  fix.h.push({ i, t: L.map(l => l.t), off: song.off || 0, need: song.need });
+  if (song.need) { song.off = r2(v - L[i].t); delete song.need; hush(); } // 初めて合わせる動画は、全体をまとめて動かす
+  else {
+    L[i].t = r2(v - (song.off || 0));
+    // 前後の行を追い越したら、その行だけを最小限ずらして順番を守る
+    for (let j = i - 1; j >= 0 && L[j].t > L[j + 1].t - .1; j--) L[j].t = r2(L[j + 1].t - .1);
+    for (let j = i + 1; j < L.length && L[j].t < L[j - 1].t + .1; j++) L[j].t = r2(L[j - 1].t + .1);
+    const m = L[0].t; if (m < 0) { L.forEach(l => l.t = r2(l.t - m)); song.off = r2((song.off || 0) + m); }
+  }
+  saveSong().then(ok => { if (fix) $('fixs').textContent = ok ? `${i + 1}行目を保存しました（${mmss(v)}）` : '保存できませんでした'; });
+  if (i + 1 >= L.length) { setCur(i); return fixEnd('最後の行まで直しました。'); }
+  fix.n = i + 1; fixDraw();
+}
+function fixUndo() {
+  const o = fix.h.pop(); if (!o) return fixAt(Math.max(0, fix.n - 1));
+  song.lines.forEach((l, k) => l.t = o.t[k]); song.off = o.off; if (o.need) song.need = true; saveSong(); $('fixs').textContent = `${o.i + 1}行目を元に戻しました。`; 
+  if (o.need) ck.seek(Math.max(0, ck.now() - 5)); fixAt(o.i);
+}
+function fixDraw() {
+  const k = $('stage').children, i = Math.max(0, fix.n - 1); follow = true; setCur(i); center(); loopI = i;
+  $('stage').querySelector('.nx')?.classList.remove('nx'); k[fix.n].classList.add('nx'); k[i].classList.toggle('on', fix.n > 0); drawBar();
+}
+function fixBar(can) {
+  if (!$('fixp')) return; $('toFix').hidden = !can || song.demo || !!fix; $('fixp').hidden = !fix; document.body.classList.toggle('fixing', !!fix); if (!fix) return;
+  const p = ck.playing(); $('fixb').innerHTML = `<small>${p ? 'この行を歌い出した瞬間に押す' : '押すと動画が流れます。次の行は'}（${fix.n + 1}/${song.lines.length}）</small><b class="ko">${esc(song.lines[fix.n].x)}</b>`;
+  $('fixpp').textContent = p ? '一時停止' : '再生'; $('fixr').textContent = `速度 ${pref.rate}×`;
+}
 
 /* ---------- 書き出しと取り込み ---------- */
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
@@ -111,6 +153,9 @@ function hostBoot() {
     try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
     $('imp').reset(); $('iw').hidden = $('iy').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
   };
+  $('toFix').onclick = fixOpen; $('fixe').onclick = () => fixEnd('直した時間は保存してあります。'); $('fixu').onclick = fixUndo;
+  $('fixb').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fixTap(); }); $('fixb').onclick = e => { if (e.detail === 0) fixTap(); };
+  $('fixpp').onclick = () => { ck.playing() ? ck.pause() : ck.play(); drawBar(); }; $('fixr').onclick = () => $('rate').click();
   // 動画の高さ：下の帯を上下に動かす。YouTubeの決まりで200pxより小さくしない
   const g = $('grip'), box = $('ytbox'), top = () => Math.max(200, innerHeight - (innerWidth < 820 ? 400 : 340));
   const fit = () => { box.style.height = pref.vh ? Math.min(top(), Math.max(200, pref.vh)) + 'px' : ''; };

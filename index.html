@@ -43,6 +43,11 @@ body.yt{display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}body.yt
 #mode2{display:none!important}@media(max-width:819px){body.yt #play{grid-template-rows:auto minmax(116px,29fr) minmax(0,71fr) auto}body.yt #mode{display:none}body.yt #mode2{display:grid!important}body.yt #bar .btns{grid-template-columns:repeat(2,1fr) 64px repeat(3,1fr);gap:2px}body.yt #bar{padding-inline:6px}body.yt #bar .btns button{padding-inline:0;white-space:nowrap}body.yt .ln{padding-block:5px}}
 body.yt #play>header button,body.yt #play>header{min-height:0;padding-block:2px}body.yt #play>header button{min-height:44px}
 body.yt #sl{align-self:start;gap:8px;margin:0 auto}body.yt #tap{min-height:88px}
+body.yt #play>header #toFix{gap:0;font-weight:700;background:#ffffff24;margin-right:4px}@media(max-width:819px){#toFix .wide{display:none}}
+.fixing #bar .btns,.fixing #mode,.fixing #hint{display:none!important}.ln.nx{opacity:1;box-shadow:inset 6px 0 var(--hot);background:#7a1a4b}
+#fixp{display:grid;gap:6px;width:100%;max-width:720px;margin:auto;padding-bottom:4px}#fixs{font-size:14px;text-align:center;color:var(--sub);min-height:21px}#fixb{min-height:72px;border-radius:18px;display:grid;place-content:center;justify-items:center;line-height:1.3;user-select:none;-webkit-user-select:none}#fixb b{font-size:20px}#fixb small{font-size:14px;font-weight:500}
+#fixp .fr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#fixp .fr button{padding:4px;font-size:14px;white-space:nowrap}
+@media(max-width:819px){body.yt.fixing #play{grid-template-rows:auto minmax(0,1fr) auto}.fixing #parts{display:none}body.yt.fixing #bar .time{display:flex}}
 #imp ol{margin:0;padding-left:1.4em}#it{min-height:88px}#guide{display:grid;gap:12px;background:var(--soft);border-radius:12px;padding:16px}#guide ol{margin:0;padding-left:1.4em}#guide .lk{background:var(--hot);color:#fff}#iw{font-weight:700;color:var(--base)}
 @media(min-width:820px){#ytbox{height:max(270px,40vh)}body.yt #bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 24px}body.yt #strip,body.yt #bar .time{flex:0 0 100%}body.yt #bar .btns,body.yt #mode{flex:0 1 440px;margin:0}}
 </style>
@@ -103,6 +108,7 @@ input[type=range]{flex:1;height:32px;accent-color:var(--hot);margin:0}
   <header>
     <button id="toLib"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.7-1.7L10.9 12l6.3-6.3z"/></svg>曲一覧</button>
     <div id="ttl"><b></b><span></span></div>
+    <button id="toFix" aria-label="タイミングを直す" hidden><span class="wide">タイミングを</span>直す</button>
     <button id="toSet"><span class="ko" style="font-weight:700">가</span>表示</button>
   </header>
   <div id="stagebox"><div id="stage"></div><button id="back" hidden>今の行へ戻る</button></div>
@@ -119,6 +125,7 @@ input[type=range]{flex:1;height:32px;accent-color:var(--hot);margin:0}
       <button id="mode2"><svg viewBox="0 0 24 24"><path d="M7 7h9v3l5-4-5-4v3H5v7h2zm10 10H8v-3l-5 4 5 4v-3h11v-7h-2z"/></svg><span>通し</span></button>
     </div>
     <div class="seg" id="mode" role="group" aria-label="再生のしかた"><button data-m="go">通し</button><button data-m="rep">1行リピート</button><button data-m="stop">1行ずつ停止</button></div>
+    <div id="fixp" hidden><p id="fixs" role="status"></p><button id="fixb" class="main"></button><div class="fr"><button id="fixu">1行もどす</button><button id="fixpp"></button><button id="fixr"></button><button id="fixe">終わる</button></div></div>
     <button id="ear" hidden></button>
     <p id="hint" hidden>歌とずれたら、今歌っている行をタップ</p>
   </footer>
