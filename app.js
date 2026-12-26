@@ -577,10 +577,14 @@ $('f').onsubmit = async e => {
 /* ---------- 時間合わせ ---------- */
 let si = 0;
 function openSync() { earStop(); if (refOf(song.id)) store.del('p-' + song.id).catch(() => { }); ck.pause(); si = 0; ck.seek(0); song._old ||= song.lines.map(l => l.t); song.lines.forEach(l => l.t = null); show('sync'); drawSync(); if (Desk.hearing && !isFile()) earStart(); }
-function syncTick() { $('st').textContent = mmss(ck.now()); }
+let sdrag = false;
+function syncTick() { if (sdrag) return; const t = ck.now(); $('st').textContent = mmss(t); if ($('sseek')) $('sseek').value = t; }
+// 位置を選ぶ：戻した先より後ろに付けた時間は消して、そこから付け直す
+function syncSeek(t) { ck.seek(t); while (si && song.lines[si - 1].t >= t) song.lines[--si].t = null; drawSync(); }
 function drawSync() {
   if (view !== 'sync') return;
   const L = song.lines, on = ck.playing() || ck.now() > 0;
+  if ($('sbar')) { const d = ck.dur() > 6 ? ck.dur() : (song._old?.at(-1) ?? 0) + 6; $('sbar').hidden = !isFile(); $('sseek').max = d; $('sdur').textContent = mmss(d); }
   syncTick();
   const w = l => `<span class="ws ln" style="padding:0;opacity:1"><span class="ws">${wordsHTML(l.x)}</span></span>`;
   $('sl').innerHTML = (si ? `<p class="p ko">${esc(L[si - 1].x)}</p>` : '') + `<div><p class="c0">次に歌う行（${si + 1}/${L.length}）</p><div class="cur ln" style="opacity:1;padding:0"><span class="ws">${wordsHTML(L[si].x)}</span></div></div>` + L.slice(si + 1, si + 3).map(l => `<p class="p ko">${esc(l.x)}</p>`).join('');
@@ -602,7 +606,13 @@ const saveSong = () => { if (song.demo) return; const { _old, ...d } = song; con
 $('tap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
 $('tap').onclick = e => { if (e.detail === 0) tap(); };
 $('undo').onclick = () => { song.lines[--si].t = null; if (!si && !isFile()) { ck.pause(); ck.seek(0); } drawSync(); };
-$('b5').onclick = () => { const t = Math.max(0, ck.now() - 5); ck.seek(t); while (si && song.lines[si - 1].t >= t) song.lines[--si].t = null; drawSync(); };
+$('b5').onclick = () => syncSeek(Math.max(0, ck.now() - 5));
+if ($('sbar')) {
+  $('s0').onclick = () => syncSeek(0);
+  $('sseek').oninput = e => { sdrag = true; $('st').textContent = mmss(e.target.value); };
+  $('sseek').onpointerup = () => setTimeout(() => sdrag = false);
+  $('sseek').onchange = e => { sdrag = false; syncSeek(+e.target.value); };
+}
 $('sx').onclick = () => { earStop(); ck.pause(); ck.seek(0); if (song._old) song.lines.forEach((l, i) => l.t = song._old[i]); delete song._old; show('play'); drawBar(); if (job?.id !== song.id) notes(); };
 
 /* ---------- シート ---------- */

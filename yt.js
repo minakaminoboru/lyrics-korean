@@ -111,6 +111,17 @@ function hostBoot() {
     try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
     $('imp').reset(); $('iw').hidden = $('iy').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
   };
+  // 動画の高さ：下の帯を上下に動かす。YouTubeの決まりで200pxより小さくしない
+  const g = $('grip'), box = $('ytbox'), top = () => Math.max(200, innerHeight - (innerWidth < 820 ? 400 : 340));
+  const fit = () => { box.style.height = pref.vh ? Math.min(top(), Math.max(200, pref.vh)) + 'px' : ''; };
+  const setH = h => { pref.vh = h && Math.round(Math.min(top(), Math.max(200, h))); fit(); if (view === 'play') center(); };
+  const keep = () => ls.set('kp-pref', pref); let from = null;
+  g.onpointerdown = e => { if (e.button) return; e.preventDefault(); from = { y: e.clientY, h: box.offsetHeight }; g.setPointerCapture(e.pointerId); document.body.classList.add('drag'); };
+  g.onpointermove = e => { if (from && Math.abs(e.clientY - from.y) > 2) setH(from.h + e.clientY - from.y); };
+  g.onpointerup = g.onpointercancel = () => { if (!from) return; from = null; document.body.classList.remove('drag'); keep(); };
+  g.ondblclick = () => { setH(0); keep(); };
+  g.onkeydown = e => { const k = { ArrowUp: -20, ArrowDown: 20 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); setH(box.offsetHeight + k); keep(); };
+  addEventListener('resize', fit); fit();
   $('mode2').onclick = () => { const o = ['go', 'rep', 'stop']; $('mode').querySelector(`[data-m=${o[(o.indexOf(pref.mode) + 1) % 3]}]`).click(); };
   navigator.storage?.persist?.().catch(() => { });
 }
