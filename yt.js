@@ -153,6 +153,7 @@ async function exportSong(id, b) {
 function hostBoot() {
   const m = $('im'), err = t => { m.hidden = !t; m.textContent = t; }, S = (v, n) => String(v ?? '').slice(0, n), A = v => Array.isArray(v) ? v : [];
   $('ib').onclick = async () => { try { $('it').value = await navigator.clipboard.readText(); $('it').dispatchEvent(new Event('input')); } catch { err('下の欄を長押しして「ペースト」を選んでください。'); } };
+  $('fromb').onclick = () => { $('add').click(); $('ib').click(); };
   // 題名と投稿主はYouTubeの公開情報で確かめる（Claudeの読み取りは違うことがある）。送るのは動画の番号だけ
   const seen = {}, about = v => seen[v] ||= (async () => {
     try {
@@ -229,11 +230,20 @@ function hostBoot() {
   const setH = h => { pref.vh = h && Math.round(Math.min(top(), Math.max(200, h))); fit(); if (view === 'play') center(); };
   const keep = () => ls.set('kp-pref', pref); let from = null;
   g.onpointerdown = e => { if (e.button) return; e.preventDefault(); from = { y: e.clientY, h: box.offsetHeight }; g.setPointerCapture(e.pointerId); document.body.classList.add('drag'); };
-  g.onpointermove = e => { if (from && Math.abs(e.clientY - from.y) > 2) setH(from.h + e.clientY - from.y); };
+  g.onpointermove = e => { if (!from || Math.abs(e.clientY - from.y) <= 2) return; const h = from.h + e.clientY - from.y; setH(h); if (h < 185 && !from.told && innerWidth < 820) { from.told = true; say('動画はYouTubeの決まりで、これ以上小さくできません。歌詞の下のつまみを下げると、歌詞が広がります。'); } };
   g.onpointerup = g.onpointercancel = () => { if (!from) return; from = null; document.body.classList.remove('drag'); keep(); };
   g.ondblclick = () => { setH(0); keep(); };
   g.onkeydown = e => { const k = { ArrowUp: -20, ArrowDown: 20 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); setH(box.offsetHeight + k); keep(); };
   addEventListener('resize', fit); fit();
+  // 歌詞と単語欄の境目。いちばん下まで動かすと、単語欄をたたんで歌詞だけにする
+  const g2 = $('grip2'), pl = $('play').style, split = () => { const p = pref.sp; document.body.classList.toggle('fold', p > 99); if (p) { pl.setProperty('--sp', p + 'fr'); pl.setProperty('--pp', 100 - p + 'fr'); } else { pl.removeProperty('--sp'); pl.removeProperty('--pp'); } };
+  const share = () => { const a = $('stagebox').offsetHeight; return [a, a + $('parts').offsetHeight]; }, setS = p => { p = Math.round(p); pref.sp = p && (p > 93 ? 99.9 : Math.max(25, p)); split(); center(false); }; let at = null;
+  g2.onpointerdown = e => { if (e.button) return; e.preventDefault(); const [h, all] = share(); at = { y: e.clientY, h, all }; g2.setPointerCapture(e.pointerId); document.body.classList.add('drag'); };
+  g2.onpointermove = e => { if (at && Math.abs(e.clientY - at.y) > 2) setS((at.h + e.clientY - at.y) / at.all * 100); };
+  g2.onpointerup = g2.onpointercancel = () => { if (!at) return; at = null; document.body.classList.remove('drag'); keep(); };
+  g2.ondblclick = () => { setS(0); keep(); };
+  g2.onkeydown = e => { const k = { ArrowUp: -20, ArrowDown: 20 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); const [h, all] = share(); setS((h + k) / all * 100); keep(); };
+  split();
   $('mode2').onclick = () => { const o = ['go', 'rep', 'stop']; $('mode').querySelector(`[data-m=${o[(o.indexOf(pref.mode) + 1) % 3]}]`).click(); };
   navigator.storage?.persist?.().catch(() => { });
 }
