@@ -247,3 +247,20 @@ function hostBoot() {
   $('mode2').onclick = () => { const o = ['go', 'rep', 'stop']; $('mode').querySelector(`[data-m=${o[(o.indexOf(pref.mode) + 1) % 3]}]`).click(); };
   navigator.storage?.persist?.().catch(() => { });
 }
+
+/* ---------- 新しい版 ----------
+   ホーム画面のアイコンから開くと、前の画面が残ったままになる。開いたときと戻ってきたときに now.js の番号を見て、違えば読み直す（曲は端末に残る） */
+addEventListener('DOMContentLoaded', () => {
+  const mine = document.querySelector('meta[name=build]').content, SS = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} } };
+  let last = 0;
+  const renew = () => { SS.set('renewed', window.NOW); location.replace('./?v=' + window.NOW); };
+  const look = () => {
+    if (!mine || Date.now() - last < 5000) return; last = Date.now();
+    const s = document.createElement('script'); s.src = 'now.js?t=' + last; s.onerror = () => s.remove();
+    s.onload = () => { s.remove(); if (!/^\w{8}$/.test(window.NOW) || window.NOW === mine) return; $('newv').hidden = false; if (view === 'lib' && !document.querySelector('dialog[open]') && SS.get('renewed') !== window.NOW) renew(); };
+    document.head.append(s);
+  };
+  $('newv').onclick = renew;
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && look()); addEventListener('pageshow', e => e.persisted && look());
+  addEventListener('load', () => { if (SS.get('renewed') === mine) { SS.set('renewed', ''); say('新しい版に更新しました（' + $('upd').textContent + '）。'); } look(); });
+});
