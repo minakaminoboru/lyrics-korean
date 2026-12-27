@@ -119,7 +119,7 @@ const missing = () => [...new Set(song.lines.map(l => l.x))].filter(x => !AN[x])
 
 function wordsHTML(x) {
   const a = AN[x];
-  return toks(x).map((t, i) => `<span class="w"><span class="k">${Kana.has(t) ? esc(Kana.read(a?.w?.[i]?.p || t)) : '&nbsp;'}</span><span class="h ko">${esc(t)}</span></span>`).join('');
+  return toks(x).map((t, i) => `<span class="w"><span class="k">${Kana.has(t) ? esc(Kana.read(Kana.say(t, a?.w?.[i]?.p))) : '&nbsp;'}</span><span class="h ko">${esc(t)}</span></span>`).join('');
 }
 const lineHTML = (l, i) => `<span class="ws">${wordsHTML(l.x)}</span><span class="j">${esc(AN[l.x]?.ja || '')}</span>`;
 function drawStage() {
@@ -151,8 +151,8 @@ function drawParts() {
   p.innerHTML = (a.g?.length ? `<div class="pat">${a.g.map(g => `<span><b class="ko">${esc(g.f)}</b> <span class="n">${esc(Kana.part(g.f))}</span> ${esc(g.m)}</span>`).join('')}</div>` : '') + toks(x).map((t, i) => {
     const w = a.w[i]; if (!w || seen.has(t)) return ''; seen.add(t);
     const tt = t.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, ''), same = w.b === tt && !w.e.length, st = vocab.some(v => v.b === w.b && v.bm === w.bm);
-    return `<div class="row"><div><div class="top"><span class="h ko">${esc(tt)}</span><span class="k">${esc(Kana.read(w.p || tt))}</span><span class="m">${esc(w.m)}</span></div>` +
-      (same ? '' : `<div class="eq">${chip('b', w.b, Kana.read(w.b), w.bm)}${w.e.map(e => '<span class="pl">＋' + chip('e', e.f, Kana.has(e.f) || /[ㄱ-ㅎ]/.test(e.f) ? Kana.part(e.f, Kana.read(w.p || tt)) : '', e.m) + '</span>').join('')}</div>`) +
+    return `<div class="row"><div><div class="top"><span class="h ko">${esc(tt)}</span><span class="k">${esc(Kana.read(Kana.say(tt, w.p)))}</span><span class="m">${esc(w.m)}</span></div>` +
+      (same ? '' : `<div class="eq">${chip('b', w.b, Kana.read(w.b), w.bm)}${w.e.map(e => '<span class="pl">＋' + chip('e', e.f, Kana.has(e.f) || /[ㄱ-ㅎ]/.test(e.f) ? Kana.part(e.f, Kana.read(Kana.say(tt, w.p))) : '', e.m) + '</span>').join('')}</div>`) +
       (w.n ? `<p class="n">${esc(w.n)}</p>` : '') + `</div><button class="star${st ? ' on' : ''}" data-star="${i}" aria-pressed="${st}" aria-label="${esc(w.b)}を単語帳に入れる">${IC.star}</button></div>`;
   }).join('') + foot;
 }
@@ -334,7 +334,7 @@ const RULE = `あなたは日本人向けの韓国語教師です。下の「行
 - b: 動詞・形容詞は必ず辞書形（-다）。助詞のつく名詞は助詞を除いた形。変化しない語は語そのまま。
 - e: b に足されている語尾・助詞・接尾辞を、前から順に1つずつ分けて全部挙げる。活用語尾は前に「-」を付け、後ろに続くものは「-었-」のように両側に付ける。助詞は「를」のように付けない。縮約した語でも本来の形で書く。意味は12字以内の日本語で、足すと何の意味になるかを書く。なければ []。
 - n: 縮約・不規則変化・省略があるときだけ「하 + 였 が縮まって 했」のように25字以内で。なければ ""。
-- p: つづり通りの発音規則（連音・鼻音化・激音化・流音化）で読めない語だけ、実際の発音をハングルで書く（例: 꽃잎→꼰닙、助詞の의→에）。それ以外は ""。
+- p: つづり通りの発音規則（連音・鼻音化・激音化・流音化）で読めない語だけ、実際の発音をハングルで書く（例: 꽃잎→꼰닙、안고→안꼬、助詞の의→에）。書くのは決まった読み1つだけで、ハングル以外は入れない（言い直し、「ではなく」、矢印、説明は禁止）。それ以外は ""。
 - g: 複数の語にまたがる文型だけ。なければ []。
 - 固有名詞は bm に「人名」「地名」などと書く。確信のない解釈は n に「〜とも取れる」と書く。
 - 説明はすべて日本語。
@@ -345,7 +345,7 @@ const clean = (r, x) => {
   const T = toks(x), w = T.map(() => null), S = (s, n) => String(s ?? '').slice(0, n);
   (Array.isArray(r.w) ? r.w : []).forEach(o => {
     const k = +o?.k; if (!(k in w) || !Kana.has(T[k]) || !o.b) return;
-    w[k] = { m: S(o.m, 60), b: S(o.b, 40), bm: S(o.bm, 60), e: (Array.isArray(o.e) ? o.e : []).filter(Array.isArray).map(e => ({ f: S(e[0], 24), m: S(e[1], 40) })), n: S(o.n, 90), p: Kana.has(String(o.p || '')) ? S(o.p, 40) : '' };
+    w[k] = { m: S(o.m, 60), b: S(o.b, 40), bm: S(o.bm, 60), e: (Array.isArray(o.e) ? o.e : []).filter(Array.isArray).map(e => ({ f: S(e[0], 24), m: S(e[1], 40) })), n: S(o.n, 90), p: Kana.has(String(o.p || '')) ? S(Kana.say(T[k], o.p), 40) : '' };
   });
   return { x, ja: S(r.ja, 300), g: (Array.isArray(r.g) ? r.g : []).filter(Array.isArray).map(g => ({ f: S(g[0], 40), m: S(g[1], 60) })), w };
 };

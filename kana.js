@@ -108,6 +108,9 @@ const Kana = (() => {
     const v = VO[k[0]] ? VO[k[0]] + k.slice(1) : k;
     return !host.includes(k) && host.includes(v) ? v : k;
   }
-  return { read, part, has: s => /[가-힣]/.test(s) };
+  // AIが書いた発音 p から、使える読みだけを取り出す。言い直し（「○○ではなく○○」「○○→○○」）は最後の1つ、字数が語と合わなければ使わない
+  const cnt = s => (s.match(/[가-힣]/g) || []).length;
+  const say = (t, p) => String(p ?? '').normalize('NFC').split(/[^가-힣A-Za-z0-9'’-]+/).filter(s => cnt(s) && cnt(s) === cnt(t.normalize('NFC'))).at(-1) || t;
+  return { read, part, say, has: s => /[가-힣]/.test(s) };
 })();
 if (typeof module !== 'undefined') module.exports = Kana;
