@@ -87,7 +87,7 @@ function show(v) {
 function say(msg, kind) {
   const s = $('strip'), l = $('libmsg');
   s.hidden = false; l.hidden = false; l.textContent = msg;
-  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' ? '<button data-a="resume">続きを解析</button>' : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
+  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' ? '<button data-a="resume">続きを解析</button>' : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' : kind === 'again' ? '<button data-a="again">合わせ直す</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
 }
 const hush = () => { $('strip').hidden = true; $('libmsg').hidden = true; };
 
@@ -101,7 +101,7 @@ async function openSong(id, to = 'play') {
   if (url) URL.revokeObjectURL(url); url = null; au.removeAttribute('src');
   if (song.demo) song.off = 0;
   drawStage(); drawParts(); drawBar(); show(to);
-  if (isYT()) { ytLoad(song.vid); if (song.need && timed()) return askAlign(); }
+  if (isYT()) { ytLoad(song.vid); if (song.need && timed()) return Number.isFinite(song.lead) ? say('動画を再生してください。歌詞の時間は自動で合わせます。') : askAlign(); }
   else if (isFile()) {
     const me = song, b = id === 'demo' ? (cacheF.demo ||= demoAudio()) : cacheF[id] || await files.get(id);
     if (me !== song) return;
@@ -593,7 +593,7 @@ $('f').onsubmit = async e => {
 
 /* ---------- 時間合わせ ---------- */
 let si = 0;
-function openSync() { fixEnd(); earStop(); if (refOf(song.id)) store.del('p-' + song.id).catch(() => { }); ck.pause(); si = 0; ck.seek(0); song._old ||= song.lines.map(l => l.t); song.lines.forEach(l => l.t = null); show('sync'); drawSync(); if (Desk.hearing && !isFile()) earStart(); }
+function openSync() { fixEnd(); earStop(); if (refOf(song.id)) store.del('p-' + song.id).catch(() => { }); ck.pause(); si = 0; ck.seek(0); song._old ||= Object.assign(song.lines.map(l => l.t), { off: song.off, lead: song.lead }); song.lines.forEach(l => l.t = null); show('sync'); drawSync(); if (Desk.hearing && !isFile()) earStart(); }
 let sdrag = false;
 function syncTick() { if (sdrag) return; const t = ck.now(); $('st').textContent = mmss(t); if ($('sseek')) $('sseek').value = t; }
 // 位置を選ぶ：戻した先より後ろに付けた時間は消して、そこから付け直す
@@ -612,7 +612,7 @@ function drawSync() {
 function tap() {
   if (!ck.playing()) { ck.play(); if (isFile() || si) return drawSync(); }
   const L = song.lines, t = ck.now() - .12, p = si ? L[si - 1].t : -1;
-  L[si].t = Math.round(Math.max(t, p + .1, 0) * 100) / 100; song.off = 0;
+  L[si].t = Math.round(Math.max(t, p + .1, 0) * 100) / 100; song.off = 0; delete song.lead;
   if (++si < L.length) return drawSync();
   delete song._old; saveSong(); earFinish(); ck.pause(); ck.seek(0); show('play'); cur = loopI = 0; lastDrawn = -1; drawStage(); drawParts(); drawBar(); hush();
   if (job?.id !== song.id) notes();
@@ -630,7 +630,7 @@ if ($('sbar')) {
   $('sseek').onpointerup = () => setTimeout(() => sdrag = false);
   $('sseek').onchange = e => { sdrag = false; syncSeek(+e.target.value); };
 }
-$('sx').onclick = () => { earStop(); ck.pause(); ck.seek(0); if (song._old) song.lines.forEach((l, i) => l.t = song._old[i]); delete song._old; show('play'); drawBar(); if (job?.id !== song.id) notes(); };
+$('sx').onclick = () => { earStop(); ck.pause(); ck.seek(0); if (song._old) { song.lines.forEach((l, i) => l.t = song._old[i]); song.off = song._old.off || 0; if (song._old.lead != null) song.lead = song._old.lead; } delete song._old; show('play'); drawBar(); if (job?.id !== song.id) notes(); };
 
 /* ---------- シート ---------- */
 const dlg = $('dlg'); let sheet = '';
@@ -691,7 +691,7 @@ $('seek').onchange = e => { dragging = false; ck.seek(+e.target.value); if (fix)
 $('strip').onclick = e => {
   const a = e.target.dataset.a; if (!a) return;
   if (a === 'x') hush(); if (a === 'sync') openSync(); if (a === 'resume') analyse(song.id); if (a === 'halt') job?.ctl.abort();
-  if (a === 'align') alignNow();
+  if (a === 'align') alignNow(); if (a === 'again') { const k = alignAt(), t = Math.max(0, start(k) - 4); askAlign(); ck.seek(t); ck.play(); }
   if (a === 'vid') { vidSheet(); dlg.showModal(); }
   if (a === 'desk') deskGo();
   if (a === 'addnow' && np) { hush(); $('add').click(); $('ft').value = np.title; $('fa').value = np.artist.split(/ [—–-] /)[0]; $('fq').value = np.title + ' ' + $('fa').value; link(); }

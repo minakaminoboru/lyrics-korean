@@ -13,7 +13,7 @@ const ytck = {
     return guess;
   },
   playing: () => yt.st === 1,
-  play() { if (!yt.ok) return; yt.p.playVideo(); clearTimeout(yt.tm); yt.tm = setTimeout(() => { if (isYT() && yt.st !== 1 && yt.st !== 3 && !yt.bad) say('動画の中の再生ボタンを押してください。', song.need ? 'align' : ''); }, 2500); },
+  play() { if (!yt.ok) return; yt.p.playVideo(); clearTimeout(yt.tm); yt.tm = setTimeout(() => { if (isYT() && yt.st !== 1 && yt.st !== 3 && !yt.bad) (yt.p.getCurrentTime() > .5 && yt.st === -1) ? say('広告が流れています。終わると曲が始まり、歌詞も動きます。') : say('動画の中の再生ボタンを押してください。', song.need && !Number.isFinite(song.lead) ? 'align' : ''); }, 2500); },
   pause() { if (yt.ok) yt.p.pauseVideo(); },
   seek(t) { t = Math.max(0, t); yt.last = t; yt.at = performance.now(); yt.hold = yt.at + 1500; if (!yt.ok || yt.st === -1 || yt.st === 5) yt.pend = t; else yt.p.seekTo(t, true); },
   dur: () => (yt.ok && yt.p.getDuration()) || (song.lines.at(-1)?.t ?? 0) + (song.off || 0) + 6
@@ -25,7 +25,7 @@ function ytState(e) {
   if (e.data === 1) {
     clearTimeout(yt.tm); if (yt.p.getPlaybackRate() !== pref.rate) yt.p.setPlaybackRate(pref.rate);
     const t = yt.pend; yt.pend = null; if (t > .5 && Math.abs(yt.p.getCurrentTime() - t) > 1) ytck.seek(t);
-    if (/再生ボタン/.test($('strip').textContent)) song.need && !fix ? askAlign() : hush();
+    if (/再生ボタン|広告が流れ|自動で合わせます/.test($('strip').textContent) && !autoAlign()) song.need && !fix ? askAlign() : hush();
     follow = true; stopped = false;
     if (timed() && !fix && pref.mode !== 'go') { const n = ck.now(); if (n < start(loopI) - .3 || n >= end(loopI)) loopI = Math.max(0, idxAt(n)); }
   }
@@ -52,10 +52,18 @@ function ytLoad(id) {
   }, () => say('YouTubeを読み込めませんでした。通信を確認して、ページを開き直してください。'));
 }
 // 別の音源で合わせた時間を、この動画に合わせる：1行目の歌い出しで1回押す
-function askAlign() { song.need = true; say('動画を再生し、1行目の歌い出しで押してください。', 'align'); }
+// 曲が始まってすぐ歌う曲は1行目では間に合わないので、4秒より後の、前に出ていない行で合わせる
+function alignAt() { const L = song.lines, b = song.lead ?? 9, k = l => l.x.replace(/\s/g, '').slice(0, 8), i = b >= 3 ? 0 : L.findIndex((l, i) => l.t - L[0].t + b >= 4 && !L.slice(0, i).some(x => k(x) === k(l))); return Math.max(0, i); }
+function askAlign(why = '') { song.need = true; const i = alignAt(), x = song.lines[i].x; say(why + (i ? `動画を再生し、${i + 1}行目「${x.slice(0, 24)}${x.length > 24 ? '…' : ''}」の歌い出しで押してください。` : '動画を再生し、1行目の歌い出しで押してください。'), 'align'); }
+// 録画で曲の何秒目かが分かっていて、動画の長さも曲と同じなら、押さなくても合わせられる
+function autoAlign() {
+  if (!song.need || fix || !Number.isFinite(song.lead) || !(song.len > 20)) return false; const d = yt.ok && !yt.bad ? yt.p.getDuration() : 0; if (!(d > 0)) return false;
+  if (Math.abs(d - song.len) > 1.5) { askAlign('曲と長さが違う動画なので、途中でずれることがあります（Official Audio がおすすめ）。'); return true; }
+  song.off = r2(song.lead - song.lines[0].t); delete song.need; saveSong(); follow = true; tick(); drawBar(); say('歌詞の時間を自動で合わせました。ずれるときは押してください。', 'again'); return true;
+}
 function alignNow() {
   if (!ck.playing()) return ck.play();
-  song.off = Math.round((ck.now() - .12 - song.lines[0].t) * 100) / 100; delete song.need; saveSong(); hush(); follow = true; tick(); drawBar();
+  song.off = Math.round((ck.now() - .12 - song.lines[alignAt()].t) * 100) / 100; delete song.need; saveSong(); hush(); follow = true; tick(); drawBar();
 }
 function vidSheet() { sheet = 'vid'; $('dl').innerHTML = hd('動画を変える') + '<label for="xv">YouTubeのリンク<input id="xv" type="text" inputmode="url" autocomplete="off"></label><button class="main" data-a="setvid">この動画にする</button><p class="err" id="xe" hidden>YouTubeの動画のリンクを入れてください。</p>'; }
 function setVid() { const v = vidOf($('xv').value); if (!v) { $('xe').hidden = false; return; } song.vid = v; if (timed()) song.need = true; saveSong(); dlg.close(); openSong(song.id); }
@@ -74,14 +82,14 @@ function fixTick(t) { if (ck.playing()) { if (Math.abs(t - fix.t) > 1.5) fixFrom
 function fixTap() {
   if (!ck.playing()) { ck.play(); return drawBar(); }
   const L = song.lines, i = fix.n, v = Math.max(0, ck.now() - .12);
-  fix.h.push({ i, t: L.map(l => l.t), off: song.off || 0, need: song.need });
+  fix.h.push({ i, t: L.map(l => l.t), off: song.off || 0, need: song.need, lead: song.lead });
   if (song.need) { song.off = r2(v - L[i].t); delete song.need; hush(); } // 初めて合わせる動画は、全体をまとめて動かす
   else {
     L[i].t = r2(v - (song.off || 0));
     // 前後の行を追い越したら、その行だけを最小限ずらして順番を守る
     for (let j = i - 1; j >= 0 && L[j].t > L[j + 1].t - .1; j--) L[j].t = r2(L[j + 1].t - .1);
     for (let j = i + 1; j < L.length && L[j].t < L[j - 1].t + .1; j++) L[j].t = r2(L[j - 1].t + .1);
-    const m = L[0].t; if (m < 0) { L.forEach(l => l.t = r2(l.t - m)); song.off = r2((song.off || 0) + m); }
+    const m = L[0].t; if (m < 0) { L.forEach(l => l.t = r2(l.t - m)); song.off = r2((song.off || 0) + m); if (song.lead != null) song.lead = r2(song.lead + m); }
   }
   saveSong().then(ok => { if (fix) $('fixs').textContent = ok ? `${i + 1}行目を保存しました（${mmss(v)}）` : '保存できませんでした'; });
   if (i + 1 >= L.length) { setCur(i); return fixEnd('最後の行まで直しました。'); }
@@ -89,7 +97,7 @@ function fixTap() {
 }
 function fixUndo() {
   const o = fix.h.pop(); if (!o) return fixAt(Math.max(0, fix.n - 1));
-  song.lines.forEach((l, k) => l.t = o.t[k]); song.off = o.off; if (o.need) song.need = true; saveSong(); $('fixs').textContent = `${o.i + 1}行目を元に戻しました。`; 
+  song.lines.forEach((l, k) => l.t = o.t[k]); song.off = o.off; if (o.lead != null) song.lead = o.lead; if (o.need) song.need = true; saveSong(); $('fixs').textContent = `${o.i + 1}行目を元に戻しました。`; 
   if (o.need) ck.seek(Math.max(0, ck.now() - 5)); fixAt(o.i);
 }
 function fixDraw() {
@@ -162,9 +170,9 @@ function hostBoot() {
     const vid = vidOf($('iu').value); if (!vid) return err($('iv').hidden ? 'YouTubeの動画のリンクを入れてください。' : '動画を1つ選んでください。');
     const id = S(o.id, 40).replace(/\W/g, '') || Date.now().toString(36), old = mem['s-' + id];
     const lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return err('歌詞が入っていません。');
-    const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines };
+    const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines }; if (Number.isFinite(o.lead) && Math.abs(o.lead) < 300 && o.len > 20 && o.len < 1200) { s.lead = o.lead; s.len = o.len; }
     // 同じ曲を入れ直したときは、この動画に合わせた時間を残す
-    if (old && old.vid === vid && old.lines.length === lines.length && old.lines.every((l, i) => l.x === lines[i].x && l.t != null)) { s.lines = old.lines; s.off = old.off || 0; if (old.need) s.need = true; }
+    if (old && old.vid === vid && (s.lead == null || old.lead != null) && old.lines.length === lines.length && old.lines.every((l, i) => l.x === lines[i].x && l.t != null)) { s.lines = old.lines; s.off = old.off || 0; if (old.need) s.need = true; }
     else if (lines.every(l => l.t != null) && o.vid !== vid) s.need = true;
     const an = A(o.an).filter(a => a && Array.isArray(a.w)).map(a => ({ x: S(a.x, 400), ja: S(a.ja, 300), g: A(a.g).map(g => ({ f: S(g.f, 40), m: S(g.m, 60) })), w: a.w.map(w => w && { m: S(w.m, 60), b: S(w.b, 40), bm: S(w.bm, 60), n: S(w.n, 90), p: S(w.p, 40), e: A(w.e).map(x => ({ f: S(x.f, 24), m: S(x.m, 40) })) }) }));
     Object.keys(mem).filter(k => mem[k].type === 'a' && mem[k].song === id).forEach(k => delete mem[k]); mem['a-' + id] = { type: 'a', song: id, items: an };
