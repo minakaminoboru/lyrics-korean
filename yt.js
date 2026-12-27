@@ -138,6 +138,12 @@ async function unpack(t) {
   let u = Uint8Array.from(atob(m[2].replace(/\s/g, '')), c => c.charCodeAt(0)); if (m[1] === '1') u = await inflate(u);
   const o = JSON.parse(new TextDecoder().decode(u)); if (!Array.isArray(o.lines) || !o.lines.length) throw new Error('none'); return o;
 }
+// まとめて書き出した文字を曲ごとに分ける。読めない曲は飛ばす
+async function unpackAll(t) {
+  if (t.length > 2e6) throw new Error('none'); const L = [], seen = new Set();
+  for (const m of (t.match(/KASHI[01]:[A-Za-z0-9+/=\s]+/g) || []).slice(0, 100)) { const o = await unpack(m).catch(() => null); if (o && !seen.has(o.id)) { seen.add(o.id); L.push(o); } }
+  if (!L.length) throw new Error('none'); return L;
+}
 async function exportSong(id, b) {
   const text = pack(id); let ok = false;
   try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]); ok = true; } catch { try { await navigator.clipboard.writeText(await text); ok = true; } catch { } }
@@ -165,27 +171,53 @@ function hostBoot() {
   };
   const mark = () => { const v = vidOf($('iu').value); for (const e of $('ivl').children) e.setAttribute('aria-pressed', String(e.dataset.v === v)); };
   $('iu').addEventListener('input', mark);
+  const idOf = o => S(o.id, 40).replace(/\W/g, '');
+  // まとめて貼ったとき：曲ごとに、外でも再生できる最初の動画を選ぶ。もう入っている曲には触らない
+  let bulk = null;
+  const single = on => { $('iul').hidden = !on; $('ia').hidden = on; $('igo').textContent = on ? 'この曲を追加する' : '追加する'; $('igo').disabled = !on; if (on) bulk = null; };
+  const drawBulk = async L => {
+    const my = bulk = L.map(o => ({ o, id: idOf(o), vid: '' })); single(false); const box = $('ia'); box.textContent = '';
+    await Promise.all(my.map(async r => {
+      const e = document.createElement('div'), t = document.createElement('b'), n = document.createElement('span'); t.textContent = [S(r.o.title, 120), S(r.o.artist, 120)].filter(Boolean).join('／'); e.append(t, n); box.append(e);
+      if (!r.id || mem['s-' + r.id]) { r.skip = true; n.textContent = 'もう入っています（そのまま残します）'; return; }
+      n.textContent = '動画を確認しています';
+      for (const v of [...new Set([r.o.vid, ...A(r.o.cand).map(c => c?.v)].map(v => vidOf(S(v, 11))).filter(Boolean))].slice(0, 6)) { const d = await about(v); if (d.ng) continue; r.vid = v; n.textContent = `動画：${d.t || '題名を確認できませんでした'}（${d.msg}）`; return; }
+      n.textContent = '使える動画がないため、この曲は入りません。1曲ずつ書き出して入れてください。';
+    }));
+    if (bulk !== my) return; const k = my.filter(r => r.vid).length; $('igo').disabled = !k; $('igo').textContent = k ? `${k}曲を追加する` : '新しく追加する曲はありません';
+  };
   $('it').oninput = async () => {
-    $('iw').hidden = $('iy').hidden = $('iv').hidden = true; if (!$('it').value.trim()) return err('');
+    single(true); $('iw').hidden = $('iy').hidden = $('iv').hidden = true; if (!$('it').value.trim()) return err('');
     try {
-      const o = await unpack($('it').value); err(''); $('iw').hidden = $('iy').hidden = false;
+      const L = await unpackAll($('it').value), o = L[0]; err(''); if (L.length > 1) { $('iw').hidden = false; $('iw').textContent = `${L.length}曲を読み込めました。`; return drawBulk(L); }
+      $('iw').hidden = $('iy').hidden = false;
       $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
       $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.artist, o.title, 'Official Audio'].filter(Boolean).join(' ')); drawCand(A(o.cand)); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid; mark();
     } catch { err('曲のデータとして読めません。Claude版の曲一覧で「書き出す」を押してから、もう一度貼ってください。'); }
   };
   $('imp').onsubmit = async e => {
-    e.preventDefault(); let o; try { o = await unpack($('it').value); } catch { return err('先に、Claudeで作った曲を貼り付けてください。'); }
+    e.preventDefault();
+    if (bulk) {
+      const L = bulk.filter(r => r.vid && !r.skip); if (!L.length) return; let n = 0; $('igo').disabled = true;
+      for (const r of L) if (!await addSong(r.o, r.vid, r.id)) n++;
+      $('imp').reset(); $('it').oninput(); drawLib(); show('lib'); return say(`${n}曲を追加しました。` + (n < L.length ? `${L.length - n}曲は保存できませんでした。使わない曲を削除してください。` : '') + '違う動画のときは、曲を開いて「表示」の「動画を変える」で直せます。');
+    }
+    let o; try { o = await unpack($('it').value); } catch { return err('先に、Claudeで作った曲を貼り付けてください。'); }
     const vid = vidOf($('iu').value); if (!vid) return err($('iv').hidden ? 'YouTubeの動画のリンクを入れてください。' : '動画を1つ選んでください。');
-    const id = S(o.id, 40).replace(/\W/g, '') || Date.now().toString(36), old = mem['s-' + id];
-    const lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return err('歌詞が入っていません。');
+    const id = idOf(o) || Date.now().toString(36), ng = await addSong(o, vid, id); if (ng) return err(ng);
+    $('imp').reset(); $('iw').hidden = $('iy').hidden = $('iv').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
+  };
+  // 保存できたら空、できなければ理由を返す
+  const addSong = async (o, vid, id) => {
+    const old = mem['s-' + id], lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return '歌詞が入っていません。';
     const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines }; if (Number.isFinite(o.lead) && Math.abs(o.lead) < 300 && o.len > 20 && o.len < 1200) { s.lead = o.lead; s.len = o.len; }
     // 同じ曲を入れ直したときは、この動画に合わせた時間を残す
     if (old && old.vid === vid && (s.lead == null || old.lead != null) && old.lines.length === lines.length && old.lines.every((l, i) => l.x === lines[i].x && l.t != null)) { s.lines = old.lines; s.off = old.off || 0; if (old.need) s.need = true; }
     else if (lines.every(l => l.t != null) && o.vid !== vid) s.need = true;
     const an = A(o.an).filter(a => a && Array.isArray(a.w)).map(a => ({ x: S(a.x, 400), ja: S(a.ja, 300), g: A(a.g).map(g => ({ f: S(g.f, 40), m: S(g.m, 60) })), w: a.w.map(w => w && { m: S(w.m, 60), b: S(w.b, 40), bm: S(w.bm, 60), n: S(w.n, 90), p: S(w.p, 40), e: A(w.e).map(x => ({ f: S(x.f, 24), m: S(x.m, 40) })) }) }));
     Object.keys(mem).filter(k => mem[k].type === 'a' && mem[k].song === id).forEach(k => delete mem[k]); mem['a-' + id] = { type: 'a', song: id, items: an };
-    try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
-    $('imp').reset(); $('iw').hidden = $('iy').hidden = $('iv').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
+    try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return '保存できませんでした。使わない曲を削除してください。'; }
+    return '';
   };
   $('fixre').onclick = reAlign; $('fixm').onclick = () => shiftAll(-.3); $('fixq').onclick = () => shiftAll(.3);
   $('toFix').onclick = fixOpen; $('fixe').onclick = () => fixEnd('直した時間は保存してあります。'); $('fixu').onclick = fixUndo;
