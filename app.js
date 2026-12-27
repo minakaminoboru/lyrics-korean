@@ -97,7 +97,7 @@ async function openSong(id, to = 'play') {
   song = id === 'demo' ? DEMO : mem['s-' + id];
   if (!song) return openSong('demo');
   AN = loadAn(id); cur = loopI = 0; lastDrawn = -1; follow = true; stopped = false; ext.base = 0; ext.on = false;
-  ls.set('kp-last', id); hush();
+  hush();
   if (url) URL.revokeObjectURL(url); url = null; au.removeAttribute('src');
   if (song.demo) song.off = 0;
   drawStage(); drawParts(); drawBar(); show(to);
@@ -720,7 +720,7 @@ $('list').onclick = e => {
     const id = d.del; if (job?.id === id) job.ctl.abort();
     const fail = () => { hush(); $('libmsg').hidden = false; $('libmsg').textContent = '保存先から削除できませんでした。通信を確認してください。'; };
     Object.keys(mem).filter(k => mem[k].song === id || k === 's-' + id).forEach(k => store.del(k).catch(fail));
-    files.del(id); delete cacheF[id]; if (ls.get('kp-last') === id) ls.set('kp-last', 'demo'); drawLib();
+    files.del(id); delete cacheF[id]; drawLib();
   }
 };
 addEventListener('keydown', e => {
@@ -739,16 +739,15 @@ if (HOST) hostBoot();
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ v: view, id: song?.id, f: [$('ft').value, $('fa').value, $('fl').value, srcV()] }));
 function boot(d = {}) {
-  const last = ls.get('kp-last', 'demo');
   store.ready = store.init();
-  openSong('demo');
+  song = DEMO; AN = loadAn('demo'); drawStage(); drawLib(); show('lib'); // 開いたら必ず曲の一覧から始める。見本曲の音は、押されるまで読み込まない
   if (d.f) { [$('ft').value, $('fa').value, $('fl').value] = d.f; (d.f[3] === 'file' ? $('r2') : $('r1')).checked = true; srcUI(); }
   if (d.v === 'new') show('new');
   deskBoot();
   store.ready.then(() => {
-    if (view === 'lib') return drawLib();
-    const id = d.id || last;
-    if (view === 'play' && song.demo && !ck.playing() && id !== 'demo' && mem['s-' + id]) openSong(id); else if (song && view === 'play') drawParts();
+    // 使っている途中でページが更新されたときだけ、開いていた曲へ戻す
+    if (view === 'lib' && /^(play|sync)$/.test(d.v) && mem['s-' + d.id]) return openSong(d.id);
+    if (view === 'lib') drawLib(); else if (view === 'play') drawParts();
   });
 }
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
