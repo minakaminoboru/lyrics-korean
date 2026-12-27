@@ -57,13 +57,21 @@ function alignAt() { const L = song.lines, b = song.lead ?? 9, k = l => l.x.repl
 function askAlign(why = '') { song.need = true; const i = alignAt(), x = song.lines[i].x; say(why + (i ? `動画を再生し、${i + 1}行目「${x.slice(0, 24)}${x.length > 24 ? '…' : ''}」の歌い出しで押してください。` : '動画を再生し、1行目の歌い出しで押してください。'), 'align'); }
 // 録画で曲の何秒目かが分かっていて、動画の長さも曲と同じなら、押さなくても合わせられる
 function autoAlign() {
-  if (!song.need || fix || !Number.isFinite(song.lead) || !(song.len > 20)) return false; const d = yt.ok && !yt.bad ? yt.p.getDuration() : 0; if (!(d > 0)) return false;
+  if (!song.need || fix || redo != null || !Number.isFinite(song.lead) || !(song.len > 20)) return false; const d = yt.ok && !yt.bad ? yt.p.getDuration() : 0; if (!(d > 0)) return false;
   if (Math.abs(d - song.len) > 1.5) { askAlign('曲と長さが違う動画なので、途中でずれることがあります（Official Audio がおすすめ）。'); return true; }
   song.off = r2(song.lead - song.lines[0].t); delete song.need; saveSong(); follow = true; tick(); drawBar(); say('歌詞の時間を自動で合わせました。ずれるときは押してください。', 'again'); return true;
 }
+// 押し間違えたら何度でもやり直せる。今の合わせ方は信用できないので、録画で分かっている歌い出しか、動画の頭まで戻す
+let redo = null; // やり直す前のずらし幅（「やめる」で戻す）
+function reAlign() {
+  if (fix) fixEnd(); const k = alignAt(), L = song.lines; redo ??= song.off || 0; askAlign(); follow = true; setCur(k); center();
+  ck.seek(Number.isFinite(song.lead) ? Math.max(0, song.lead + L[k].t - L[0].t - 6) : 0); ck.play(); drawBar();
+}
+function keepAlign() { if (redo == null) return; song.off = redo; redo = null; delete song.need; saveSong(); hush(); tick(); drawBar(); }
+function shiftAll(d) { if (song.need) return; song.off = r2((song.off || 0) + d); saveSong(); follow = true; tick(); const t = `全部の行を0.3秒${d < 0 ? '早く' : '遅く'}しました。`; fix ? $('fixs').textContent = t : say(t, 'aligned'); }
 function alignNow() {
   if (!ck.playing()) return ck.play();
-  song.off = Math.round((ck.now() - .12 - song.lines[alignAt()].t) * 100) / 100; delete song.need; saveSong(); hush(); follow = true; tick(); drawBar();
+  song.off = Math.round((ck.now() - .12 - song.lines[alignAt()].t) * 100) / 100; redo = null; delete song.need; saveSong(); follow = true; tick(); drawBar(); say('合わせました。押し間違えたら、やり直せます。', 'aligned');
 }
 function vidSheet() { sheet = 'vid'; $('dl').innerHTML = hd('動画を変える') + '<label for="xv">YouTubeのリンク<input id="xv" type="text" inputmode="url" autocomplete="off"></label><button class="main" data-a="setvid">この動画にする</button><p class="err" id="xe" hidden>YouTubeの動画のリンクを入れてください。</p>'; }
 function setVid() { const v = vidOf($('xv').value); if (!v) { $('xe').hidden = false; return; } song.vid = v; if (timed()) song.need = true; saveSong(); dlg.close(); openSong(song.id); }
@@ -107,7 +115,7 @@ function fixDraw() {
 function fixBar(can) {
   if (!$('fixp')) return; $('toFix').hidden = !can || song.demo || !!fix; $('fixp').hidden = !fix; document.body.classList.toggle('fixing', !!fix); if (!fix) return;
   const p = ck.playing(); $('fixb').innerHTML = `<small>${p ? 'この行を歌い出した瞬間に押す' : '押すと動画が流れます。次の行は'}（${fix.n + 1}/${song.lines.length}）</small><b class="ko">${esc(song.lines[fix.n].x)}</b>`;
-  $('fixpp').textContent = p ? '一時停止' : '再生'; $('fixr').textContent = `速度 ${pref.rate}×`;
+  $('fixall').hidden = !!song.need; $('fixpp').textContent = p ? '一時停止' : '再生'; $('fixr').textContent = `速度 ${pref.rate}×`;
 }
 
 /* ---------- 書き出しと取り込み ---------- */
@@ -179,6 +187,7 @@ function hostBoot() {
     try { await store.put('s-' + id, s); } catch { delete mem['s-' + id]; delete mem['a-' + id]; return err('保存できませんでした。使わない曲を削除してください。'); }
     $('imp').reset(); $('iw').hidden = $('iy').hidden = $('iv').hidden = true; err(''); await openSong(id); if (!timed()) openSync();
   };
+  $('fixre').onclick = reAlign; $('fixm').onclick = () => shiftAll(-.3); $('fixq').onclick = () => shiftAll(.3);
   $('toFix').onclick = fixOpen; $('fixe').onclick = () => fixEnd('直した時間は保存してあります。'); $('fixu').onclick = fixUndo;
   $('fixb').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fixTap(); }); $('fixb').onclick = e => { if (e.detail === 0) fixTap(); };
   $('fixpp').onclick = () => { ck.playing() ? ck.pause() : ck.play(); drawBar(); }; $('fixr').onclick = () => $('rate').click();

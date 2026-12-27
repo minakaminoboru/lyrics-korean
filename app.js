@@ -87,7 +87,7 @@ function show(v) {
 function say(msg, kind) {
   const s = $('strip'), l = $('libmsg');
   s.hidden = false; l.hidden = false; l.textContent = msg;
-  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' ? '<button data-a="resume">続きを解析</button>' : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' : kind === 'again' ? '<button data-a="again">合わせ直す</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
+  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' ? '<button data-a="resume">続きを解析</button>' : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' + (redo == null ? '' : '<button data-a="keep">やめる</button>') : kind === 'aligned' ? '<button data-a="less">0.3秒早く</button><button data-a="more">0.3秒遅く</button><button data-a="again">やり直す</button>' : kind === 'again' ? '<button data-a="again">合わせ直す</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
 }
 const hush = () => { $('strip').hidden = true; $('libmsg').hidden = true; };
 
@@ -97,7 +97,7 @@ async function openSong(id, to = 'play') {
   song = id === 'demo' ? DEMO : mem['s-' + id];
   if (!song) return openSong('demo');
   AN = loadAn(id); cur = loopI = 0; lastDrawn = -1; follow = true; stopped = false; ext.base = 0; ext.on = false;
-  hush();
+  hush(); redo = null;
   if (url) URL.revokeObjectURL(url); url = null; au.removeAttribute('src');
   if (song.demo) song.off = 0;
   drawStage(); drawParts(); drawBar(); show(to);
@@ -642,7 +642,7 @@ function setSheet() {
   sheet = 'set';
   $('dl').innerHTML = hd('表示と時間') + `<div class="opt">文字の大きさ${seg('z', pref.z, [[.9, '小'], [1, '標準'], [1.2, '大']])}</div><div class="opt">カタカナの読み${seg('kana', pref.kana, [[true, '見せる'], [false, '隠す']])}</div><div class="opt">日本語訳${seg('ja', pref.ja, [[true, '見せる'], [false, '隠す']])}</div>` +
     (timed() ? `<div class="opt">歌詞全体のタイミング<div class="adj"><button data-off="-0.2">早くする</button><span>${f1(song.off || 0)}</span><button data-off="0.2">遅くする</button></div></div>` : '') +
-    (refOf(song.id) ? '<button data-a="forget">曲の音を覚え直す</button>' : '') + (song.demo ? '' : '<button data-a="sync">時間合わせをやり直す</button>' + (isYT() ? `${timed() ? '<button data-a="again1">歌い出しに合わせ直す</button>' : ''}<button data-a="vid">動画を変える</button>` : `<button data-a="src">${isFile() ? 'Apple MusicやYouTubeで流す方式に変える' : '音源ファイルを使う方式に変える'}</button>`));
+    (refOf(song.id) ? '<button data-a="forget">曲の音を覚え直す</button>' : '') + (song.demo ? '' : '<button data-a="sync">時間合わせをやり直す</button>' + (isYT() ? `${timed() ? '<button data-a="again1">歌い出しからやり直す</button>' : ''}<button data-a="vid">動画を変える</button>` : `<button data-a="src">${isFile() ? 'Apple MusicやYouTubeで流す方式に変える' : '音源ファイルを使う方式に変える'}</button>`));
 }
 function fixSheet() {
   sheet = 'fix'; const l = song.lines[cur], a = AN[l.x];
@@ -659,7 +659,7 @@ $('dl').onclick = async e => {
   if (d.t) { const L = song.lines, l = L[cur]; l.t = Math.round(Math.max(cur ? L[cur - 1].t + .1 : 0, Math.min(l.t + +d.t, (L[cur + 1]?.t ?? 1e9) - .1)) * 100) / 100; saveSong(); return fixSheet(); }
   if (d.a === 'sync') { dlg.close(); return openSync(); }
   if (d.a === 'vid') return vidSheet();
-  if (d.a === 'again1') { dlg.close(); return askAlign(); }
+  if (d.a === 'again1') { dlg.close(); return reAlign(); }
   if (d.a === 'setvid') return setVid();
   if (d.a === 'forget') { dlg.close(); earStop(); store.del('p-' + song.id).catch(() => { }); return drawBar(); }
   if (d.a === 'src') { dlg.close(); ck.pause(); song.src = isFile() ? 'ext' : 'file'; saveSong(); return openSong(song.id); }
@@ -691,7 +691,7 @@ $('seek').onchange = e => { dragging = false; ck.seek(+e.target.value); if (fix)
 $('strip').onclick = e => {
   const a = e.target.dataset.a; if (!a) return;
   if (a === 'x') hush(); if (a === 'sync') openSync(); if (a === 'resume') analyse(song.id); if (a === 'halt') job?.ctl.abort();
-  if (a === 'align') alignNow(); if (a === 'again') { const k = alignAt(), t = Math.max(0, start(k) - 4); askAlign(); ck.seek(t); ck.play(); }
+  if (a === 'align') alignNow(); if (a === 'again') reAlign(); if (a === 'keep') keepAlign(); if (a === 'less') shiftAll(-.3); if (a === 'more') shiftAll(.3);
   if (a === 'vid') { vidSheet(); dlg.showModal(); }
   if (a === 'desk') deskGo();
   if (a === 'addnow' && np) { hush(); $('add').click(); $('ft').value = np.title; $('fa').value = np.artist.split(/ [—–-] /)[0]; $('fq').value = np.title + ' ' + $('fa').value; link(); }
