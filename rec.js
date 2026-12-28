@@ -1,3 +1,3 @@
-// Claude版のボタンとパソコンの道具をつなぐ中継ページ。#の後ろの「国-曲番号」か「clip」（コピーしてあるリンクを使う）だけを受け取る。開いたらすぐ道具を呼び、動かないときはボタンを押してもらう
-const m = /^#([a-z]{2}-\d{5,12}|clip)$/.exec(location.hash), $ = i => document.getElementById(i);
-if (m) { $('go').href = 'kashirec:' + m[1]; $('ok').hidden = $('st').hidden = $('nt').hidden = false; addEventListener('load', () => setTimeout(() => { location.href = $('go').href; }, 300)); } else $('ng').hidden = false;
+// Claude版のボタンとパソコンの道具をつなぐ中継ページ。#の後ろの「国-曲番号」か「clip」（コピーしてあるリンクを使う）、番組は「yt」（開いてある文字起こしを読む）だけを受け取る。開いたらすぐ道具を呼び、動かないときはボタンを押してもらう
+const m = /^#([a-z]{2}-\d{5,12}|clip|yt)$/.exec(location.hash), $ = i => document.getElementById(i);
+if (m) { if (m[1] === 'yt') { document.title = $('h').textContent = '文字起こしを読み取る'; $('go').textContent = '読み取りを始める'; $('s2').textContent = '画面の右下に小さな案内の窓が出たら、YouTubeで番組の動画を開き、動画の下の「もっと見る」→「文字起こしを表示」を押す。表示されると、自動で読み取る'; } $('go').href = 'kashirec:' + m[1]; $('ok').hidden = $('st').hidden = $('nt').hidden = false; addEventListener('load', () => setTimeout(() => { location.href = $('go').href; }, 300)); } else $('ng').hidden = false;
