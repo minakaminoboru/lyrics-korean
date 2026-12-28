@@ -54,7 +54,7 @@ const cacheF = {};           // 保存に失敗しても、開いている間は
 /* ---------- 状態 ---------- */
 const pref = Object.assign({ z: 1, kana: true, ja: true, rate: 1, mode: 'go' }, ls.get('kp-pref', {}));
 let song = null, AN = {}, cur = 0, loopI = 0, follow = true, view = '', url = null, lastDrawn = -1, stopped = false;
-const songs = () => Object.values(mem).filter(d => d.type === 's').sort((a, b) => b.at - a.at);
+const songs = (k = 'songs') => Object.values(mem).filter(d => d.type === 's' && isTV(d) === (k === 'tv')).sort((a, b) => b.at - a.at);
 const loadAn = id => { const m = Object.create(null); if (id === 'demo') DEMO_AN.forEach(a => m[a.x] = a); else for (const k in mem) if (mem[k].type === 'a' && mem[k].song === id) mem[k].items.forEach(a => m[a.x] = a); return m; };
 const toks = x => x.split(/\s+/).filter(Boolean);
 
@@ -87,7 +87,7 @@ function show(v) {
 function say(msg, kind) {
   const s = $('strip'), l = $('libmsg');
   s.hidden = false; l.hidden = false; l.textContent = msg;
-  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' ? '<button data-a="resume">続きを解析</button>' : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' + (redo == null ? '' : '<button data-a="keep">やめる</button>') : kind === 'aligned' ? '<button data-a="less">0.3秒早く</button><button data-a="more">0.3秒遅く</button><button data-a="again">やり直す</button>' : kind === 'again' ? '<button data-a="again">合わせ直す</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
+  s.innerHTML = `<span>${esc(msg)}</span>` + (kind === 'pick' ? '<button data-a="pick">選びなおす</button>' : kind === 'sync' ? '<button data-a="sync">合わせる</button>' : kind === 'go' || kind === 'part' ? `<button data-a="resume">${isTV(song) ? '次の5分を解析' : '続きを解析'}</button>` : kind === 'align' ? '<button data-a="align">今、歌い出し</button>' + (redo == null ? '' : '<button data-a="keep">やめる</button>') : kind === 'aligned' ? '<button data-a="less">0.3秒早く</button><button data-a="more">0.3秒遅く</button><button data-a="again">やり直す</button>' : kind === 'again' ? '<button data-a="again">合わせ直す</button>' : kind === 'vid' ? '<button data-a="vid">動画を変える</button>' : kind === 'desk' ? '<button data-a="desk">音を聞く</button>' : kind === 'addnow' ? '<button data-a="addnow">追加する</button>' : kind === 'busy' ? '<button data-a="halt">止める</button>' : '<button data-a="x">閉じる</button>');
 }
 const hush = () => { $('strip').hidden = true; $('libmsg').hidden = true; };
 
@@ -112,6 +112,7 @@ async function openSong(id, to = 'play') {
 }
 function notes() {
   if (job && job.id === song.id) return;
+  if (isTV(song)) { const d = tvDone(song); if (!HOST && !d.full) say(d.done ? `${d.all}のうち、${d.done}ぶんに意味が付いています。` : 'まだ意味が付いていません。', 'part'); return; }
   if (missing().length && !song.demo && !HOST) say(`あと${missing().length}行が未解析です。`, 'go');
   else if (!timed()) say('歌詞の時間合わせがまだです。', 'sync');
 }
@@ -130,6 +131,7 @@ function drawStage() {
   center(false); if (fix) fixDraw();
 }
 function center(smooth = true) {
+  keepUI();
   const s = $('stage'), e = s.children[cur]; if (!e || !follow) return;
   const prev = cur ? Math.min(s.children[cur - 1].offsetHeight, 74) : 0;
   const room = s.clientHeight - e.offsetHeight;
@@ -145,16 +147,19 @@ function drawParts() {
   const legend = '<p class="key"><i style="color:var(--base)">青＝元の単語</i><i style="color:var(--end)">赤＝語尾・助詞</i></p>';
   const foot = `<footer>${legend}${canSpeak() ? '<button data-a="speak">発音を聞く</button>' : ''}${song.demo ? '' : '<button data-a="fix">この行を直す</button>'}</footer>`;
   if (!a) {
-    p.innerHTML = `<div class="empty">${Kana.has(x) ? (job?.id === song.id ? 'この行を解析しています。' : 'この行はまだ解析していません。') : 'この行に韓国語はありません。'}</div>${foot}`; return;
+    p.innerHTML = `<div class="empty">${Kana.has(x) ? (job?.id === song.id ? 'この行を解析しています。' : isTV(song) && HOST ? 'この場面はまだ解析していません。Claude版で解析してから「書き出す」を押し、もう一度ここに入れてください。' : 'この行はまだ解析していません。') : 'この行に韓国語はありません。'}</div>${foot}`; return;
   }
-  const seen = new Set();
-  p.innerHTML = (a.g?.length ? `<div class="pat">${a.g.map(g => `<span><b class="ko">${esc(g.f)}</b> <span class="n">${esc(Kana.part(g.f))}</span> ${esc(g.m)}</span>`).join('')}</div>` : '') + toks(x).map((t, i) => {
+  p.innerHTML = rowsHTML(a, true) + foot;
+}
+function rowsHTML(a, star) {
+  const x = a.x, seen = new Set();
+  return (a.g?.length ? `<div class="pat">${a.g.map(g => `<span><b class="ko">${esc(g.f)}</b> <span class="n">${esc(Kana.part(g.f))}</span> ${esc(g.m)}</span>`).join('')}</div>` : '') + toks(x).map((t, i) => {
     const w = a.w[i]; if (!w || seen.has(t)) return ''; seen.add(t);
     const tt = t.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, ''), same = w.b === tt && !w.e.length, st = vocab.some(v => v.b === w.b && v.bm === w.bm);
     return `<div class="row"><div><div class="top"><span class="h ko">${esc(tt)}</span><span class="k">${esc(Kana.read(Kana.say(tt, w.p)))}</span><span class="m">${esc(w.m)}</span></div>` +
       (same ? '' : `<div class="eq">${chip('b', w.b, Kana.read(w.b), w.bm)}${w.e.map(e => '<span class="pl">＋' + chip('e', e.f, Kana.has(e.f) || /[ㄱ-ㅎ]/.test(e.f) ? Kana.part(e.f, Kana.read(Kana.say(tt, w.p))) : '', e.m) + '</span>').join('')}</div>`) +
-      (w.n ? `<p class="n">${esc(w.n)}</p>` : '') + `</div><button class="star${st ? ' on' : ''}" data-star="${i}" aria-pressed="${st}" aria-label="${esc(w.b)}を単語帳に入れる">${IC.star}</button></div>`;
-  }).join('') + foot;
+      (w.n ? `<p class="n">${esc(w.n)}</p>` : '') + `</div>${star ? `<button class="star${st ? ' on' : ''}" data-star="${i}" aria-pressed="${st}" aria-label="${esc(w.b)}を単語帳に入れる">${IC.star}</button>` : ''}</div>`;
+  }).join('');
 }
 function drawBar() {
   const f = isFile(), ok = timed();
@@ -164,8 +169,8 @@ function drawBar() {
   $('again').lastChild.textContent = f ? 'もう一度' : '遅らせる'; $('rate').lastChild.textContent = f ? '速度' : '早める';
   $('again').firstElementChild.style.display = f ? '' : 'none'; $('againb').hidden = f;
   $('hint').hidden = f || !ok;
-  $('ear').hidden = f || !ok; earUI();
-  if (!f && !ear) $('hint').textContent = ck.playing() ? 'ずれたら、今歌っている行をタップ' : '曲を流し、歌い出した行をタップすると始まります';
+  $('ear').hidden = f || !ok || isTV(song); earUI();
+  if (!f && !ear) $('hint').textContent = ck.playing() ? 'ずれたら、今歌っている行をタップ' : isTV(song) ? '動画を流し、話し始めた行をタップすると始まります' : '曲を流し、歌い出した行をタップすると始まります';
   $('rate').firstElementChild.textContent = f ? pref.rate.toFixed(2).replace(/0$/, '') + '×' : '＋0.3秒';
   $('again').disabled = $('rate').disabled = !f && !ok;
   $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === pref.mode));
@@ -246,7 +251,7 @@ function findSong(n) {
   const c = songs().map(s => { const x = plain(s.title), y = plain(s.artist); if (!x) return null; const same = x === t; if (!same && !(Math.min(x.length, t.length) > 2 && (x.includes(t) || t.includes(x)))) return null; return [s, (same ? 2 : 1) + (y && a && (a.includes(y) || y.includes(a)) ? 2 : 0)]; }).filter(Boolean).sort((p, q) => q[1] - p[1]);
   return c[0]?.[0] || null;
 }
-function deskAttach() { if (Desk.hearing && !ear && song && !song.demo && !isFile() && timed() && view === 'play') earStart(); }
+function deskAttach() { if (Desk.hearing && !ear && song && !song.demo && !isFile() && !isTV(song) && timed() && view === 'play') earStart(); }
 async function deskNow(n) {
   const was = np; np = n; if (!n) return;
   if (ear?.ref && !n.play && ck.playing()) { ck.pause(); drawBar(); }
@@ -359,17 +364,20 @@ async function ask(xs, note, signal) {
   if (!sample) throw { code: 'none' };
   const all = song && job ? [...new Set(job.lines)] : xs;
   const data = xs.map((x, i) => { const at = all.indexOf(x); return { i, prev: all[at - 1] || '', w: toks(x).map((t, k) => [k, t]), next: all[at + 1] || '' }; });
-  const r = await sample.json(RULE + JSON.stringify(data) + (note ? `\n\n学習者からの指摘（内容が正しければ反映）: ${note.slice(0, 300)}` : ''), { signal, cache: false });
+  const r = await sample.json((isTV(job && mem['s-' + job.id] || song) ? RULE.replace(/行:\n$/, () => TVRULE) : RULE) + JSON.stringify(data) + (note ? `\n\n学習者からの指摘（内容が正しければ反映）: ${note.slice(0, 300)}` : ''), { signal, cache: false });
   return (Array.isArray(r) ? r : [r]).filter(o => o && xs[+o.i ?? 0]).map(o => clean(o, xs[+o.i || 0]));
 }
 async function analyse(id) {
   if (job) return;
   const s = mem['s-' + id], an = loadAn(id);
-  const todo = [...new Set(s.lines.map(l => l.x))].filter(x => !an[x]);
-  if (!todo.length) return;
-  const ctl = new AbortController(), total = todo.length; let done = 0, fail = null;
+  const ctl = new AbortController(); let todo, done = 0, fail = null, part = null;
+  if (isTV(s)) {
+    job = { id, ctl, lines: [] }; if (song?.id === id) { say('文の区切りを探しています。', 'busy'); drawParts(); }
+    try { part = await tvPart(id, ctl.signal); todo = part.todo; } catch (e) { fail = e || {}; todo = []; }
+  } else { todo = [...new Set(s.lines.map(l => l.x))].filter(x => !an[x]); if (!todo.length) return; }
+  const total = todo.length;
   job = { id, ctl, lines: s.lines.map(l => l.x) };
-  const prog = () => { if (song?.id === id) say(`歌詞を解析中 ${done}/${total}行。終わった行から見られます。`, 'busy'); };
+  const prog = () => { if (song?.id === id && !fail) say(part ? `${part.from}〜${part.to}を解析中 ${done}/${total}文。終わった文から見られます。` : `歌詞を解析中 ${done}/${total}行。終わった行から見られます。`, 'busy'); };
   prog(); if (song?.id === id) drawParts();
   const groups = []; for (let i = 0; i < total; i += 5) groups.push(todo.slice(i, i + 5));
   const work = async () => {
@@ -383,11 +391,12 @@ async function analyse(id) {
       } catch (e) { if (e.code !== 'invalid_json') fail = e; }
     }
   };
-  await Promise.all([work(), work()]);
+  await Promise.all(part ? [work(), work(), work()] : [work(), work()]);
   job = null;
   if (song?.id !== id) return;
   hush(); drawParts();
-  if (fail && fail.code !== 'cancelled') say(why[fail.code] || (fail.code === 'none' ? 'ここではClaudeの解析を使えません。claude.aiでこのページを開いてください。' : '通信が途切れて解析が止まりました。'), 'go');
+  if (part && !fail && !tvDone(s).full) say(`${part.to}まで意味が付きました。YouTube版で見るには、一覧の「書き出す」を押します。`, 'part');
+  else if (fail && fail.code !== 'cancelled') say(why[fail.code] || (fail.code === 'none' ? 'ここではClaudeの解析を使えません。claude.aiでこのページを開いてください。' : '通信が途切れて解析が止まりました。'), 'go');
   else notes();
 }
 function refresh(xs) {
@@ -405,18 +414,21 @@ function saveAn(a) {
 /* ---------- 曲一覧・単語帳 ---------- */
 let tab = 'songs', hideMean = false;
 function drawLib() {
+  $('add').textContent = tab === 'tv' ? '番組を追加' : '曲を追加';
   $('tab').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab));
   const L = $('list');
-  if (HOST) $('from').hidden = tab === 'voc', $('guide').hidden = tab !== 'songs' || loaded !== true || songs().length > 0;
+  if (HOST) $('from').hidden = tab === 'voc' || tab === 'book', $('fromb').textContent = tab === 'tv' ? 'コピーした番組をここに入れる' : 'コピーした曲をここに入れる', $('guide').hidden = tab !== 'songs' || loaded !== true || songs().length > 0;
+  if (tab === 'book') { L.className = hideMean ? 'hide' : ''; L.innerHTML = bookHTML(); return; }
   if (tab === 'voc') {
     L.className = hideMean ? 'hide' : '';
     L.innerHTML = vocab.length ? `<button data-a="hide" style="margin-bottom:8px">${hideMean ? '意味を全部見せる' : '意味を隠して覚える'}</button>` + vocab.map((v, i) => `<div class="voc"><div><b class="ko">${esc(v.b)}</b><span class="k">${esc(Kana.read(v.b))}</span><button class="mm" data-a="open">${esc(v.bm)}</button><p class="ko">${esc(v.x)}</p></div><button class="star on" data-un="${i}" aria-label="${esc(v.b)}を単語帳から外す">${IC.star}</button></div>`).join('')
       : '<p class="empty">再生画面で単語の横の星を押すと、ここにたまります。</p>'; return;
   }
   L.className = '';
-  const state = s => { const a = loadAn(s.id), m = new Set(s.lines.map(l => l.x).filter(x => !a[x])).size; return s.demo ? '' : m && !HOST ? `あと${m}行が未解析` : s.lines.some(l => l.t == null) ? '時間合わせがまだ' : `${s.lines.length}行`; };
+  const state = s => { if (isTV(s)) { const d = tvDone(s); return d.full ? d.all : `${d.all}（${d.done ? `うち${d.done}に意味つき` : '意味はまだ'}）`; } const a = loadAn(s.id), m = new Set(s.lines.map(l => l.x).filter(x => !a[x])).size; return s.demo ? '' : m && !HOST ? `あと${m}行が未解析` : s.lines.some(l => l.t == null) ? '時間合わせがまだ' : `${s.lines.length}行`; };
   L.innerHTML = (loaded === false ? '<p class="empty">保存した曲を読み込んでいます。</p>' : loaded === 'err' ? '<p class="empty">保存した曲を読み込めませんでした。通信を確認して、ページを開き直してください。</p>' : '') +
-    [...songs(), DEMO].map(s => `<div class="song"><button class="go" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span>${esc([s.artist, state(s)].filter(Boolean).join('　'))}</span></button>${s.demo ? '' : `<button class="del" data-exp="${esc(s.id)}">書き出す</button><button class="del" data-del="${esc(s.id)}">削除</button>`}</div>`).join('');
+    (tab === 'tv' && loaded === true && !songs('tv').length ? `<p class="empty">${HOST ? 'まだ番組がありません。Claude版で番組を追加して「書き出す」を押し、ここの「番組を追加」から貼り付けてください。' : 'まだ番組がありません。「番組を追加」を押すと、YouTubeの動画の入れ方が出ます。'}</p>` : '') +
+    (tab === 'tv' ? songs('tv') : [...songs(), DEMO]).map(s => `<div class="song"><button class="go" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span>${esc([s.artist, state(s)].filter(Boolean).join('　'))}</span></button>${s.demo ? '' : `<button class="del" data-exp="${esc(s.id)}">書き出す</button><button class="del" data-del="${esc(s.id)}">削除</button>`}</div>`).join('');
 }
 const saveVoc = () => store.put('v', { type: 'v', items: vocab }).catch(() => { });
 
@@ -641,8 +653,8 @@ const f1 = n => (n > 0 ? '+' : '') + n.toFixed(1) + '秒';
 function setSheet() {
   sheet = 'set';
   $('dl').innerHTML = hd('表示と時間') + `<div class="opt">文字の大きさ${seg('z', pref.z, [[.9, '小'], [1, '標準'], [1.2, '大']])}</div><div class="opt">カタカナの読み${seg('kana', pref.kana, [[true, '見せる'], [false, '隠す']])}</div><div class="opt">日本語訳${seg('ja', pref.ja, [[true, '見せる'], [false, '隠す']])}</div>` +
-    (timed() ? `<div class="opt">歌詞全体のタイミング<div class="adj"><button data-off="-0.2">早くする</button><span>${f1(song.off || 0)}</span><button data-off="0.2">遅くする</button></div></div>` : '') +
-    (refOf(song.id) ? '<button data-a="forget">曲の音を覚え直す</button>' : '') + (song.demo ? '' : '<button data-a="sync">時間合わせをやり直す</button>' + (isYT() ? `${timed() ? '<button data-a="again1">歌い出しからやり直す</button>' : ''}<button data-a="vid">動画を変える</button>` : `<button data-a="src">${isFile() ? 'Apple MusicやYouTubeで流す方式に変える' : '音源ファイルを使う方式に変える'}</button>`));
+    (timed() ? `<div class="opt">${isTV(song) ? '字幕' : '歌詞'}全体のタイミング<div class="adj"><button data-off="-0.2">早くする</button><span>${f1(song.off || 0)}</span><button data-off="0.2">遅くする</button></div></div>` : '') +
+    (refOf(song.id) ? '<button data-a="forget">曲の音を覚え直す</button>' : '') + (song.demo || isTV(song) && !isYT() ? '' : (isTV(song) ? '' : '<button data-a="sync">時間合わせをやり直す</button>') + (isYT() ? `${timed() ? '<button data-a="again1">歌い出しからやり直す</button>' : ''}<button data-a="vid">動画を変える</button>` : `<button data-a="src">${isFile() ? 'Apple MusicやYouTubeで流す方式に変える' : '音源ファイルを使う方式に変える'}</button>`));
 }
 function fixSheet() {
   sheet = 'fix'; const l = song.lines[cur], a = AN[l.x];
@@ -681,7 +693,7 @@ const nudge = n => { ck.seek(ck.now() + n); if (timed()) setCur(Math.max(0, idxA
 $('again').onclick = () => { if (!isFile()) return nudge(-.3); go(cur); if (timed() && isFile() && !ck.playing()) { ck.play(); drawBar(); } };
 $('rate').onclick = () => { if (!isFile()) return nudge(.3); const r = [1, .75, .5]; pref.rate = r[(r.indexOf(pref.rate) + 1) % 3]; if (yt.ok) { yt.last = ck.now(); yt.at = performance.now(); yt.p.setPlaybackRate(pref.rate); } au.playbackRate = au.defaultPlaybackRate = pref.rate; ls.set('kp-pref', pref); drawBar(); };
 $('mode').onclick = e => { const m = e.target.dataset.m; if (!m) return; pref.mode = m; loopI = cur; stopped = false; ls.set('kp-pref', pref); drawBar(); };
-$('stage').onclick = e => { const b = e.target.closest('.ln'); if (!b) return; go(+b.dataset.i); if (!isFile() && timed() && !ck.playing()) ck.play(); drawBar(); };
+$('stage').onclick = e => { if (e.target.id === 'keep') { bookToggle(song.lines[cur]); return keepUI(); } const b = e.target.closest('.ln'); if (!b) return; go(+b.dataset.i); if (!isFile() && timed() && !ck.playing()) ck.play(); drawBar(); };
 ['touchmove', 'wheel'].forEach(e => $('parts').addEventListener(e, () => touched = true, { passive: true }));
 const free = () => { if (follow) { follow = false; $('back').hidden = false; } };
 $('stage').addEventListener('touchmove', free, { passive: true }); $('stage').addEventListener('wheel', free, { passive: true });
@@ -707,9 +719,11 @@ $('parts').onclick = e => {
   s.classList.toggle('on', k < 0); s.setAttribute('aria-pressed', k < 0); saveVoc();
 };
 $('tab').onclick = e => { if (e.target.dataset.t) { tab = e.target.dataset.t; drawLib(); } };
-$('add').onclick = () => { srcUI(); show('new'); }; $('cancel').onclick = () => { fp = null; recCtl?.abort(); drawLib(); show('lib'); };
+$('add').onclick = () => { const v = tab === 'tv'; $('newh').textContent = v ? '番組を追加' : '曲を追加'; $('how1').hidden = v; $('how2').hidden = !v; $('ivn').textContent = v ? 'Claudeで作った番組' : 'Claudeで作った曲'; $('ib').textContent = $('ivn').textContent + 'を貼り付ける'; srcUI(); show('new'); }; $('cancel').onclick = () => { fp = null; recCtl?.abort(); drawLib(); show('lib'); };
 $('list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.bgo) return bookGo(d.bgo);
+  if (d.bun) { store.del(d.bun).catch(() => say('保存先から削除できませんでした。通信を確認してください。')); return drawLib(); }
   if (d.id) return openSong(d.id).then(() => { if (pref.ear && song.id === d.id && refOf(d.id) && !isFile() && timed()) earStart(); });
   if (d.exp) return exportSong(d.exp, b);
   if (d.a === 'hide') { hideMean = !hideMean; return drawLib(); }

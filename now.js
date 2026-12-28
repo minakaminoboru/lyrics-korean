@@ -1,1 +1,1 @@
-window.NOW = '65a086bc';
+window.NOW = '77a772db';

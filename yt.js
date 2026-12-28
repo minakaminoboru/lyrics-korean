@@ -128,7 +128,7 @@ async function inflate(u) {
   return new Uint8Array(await new Blob(a).arrayBuffer());
 }
 async function pack(id) {
-  const s = mem['s-' + id], a = loadAn(id), o = { id, title: s.title, artist: s.artist, vid: s.need ? '' : s.vid || '', lines: s.lines.map(l => ({ x: l.x, t: l.t == null ? null : Math.round((l.t + (s.off || 0)) * 100) / 100 })), an: [...new Set(s.lines.map(l => l.x))].map(x => a[x]).filter(Boolean) };
+  const s = mem['s-' + id], a = loadAn(id), o = { id, ...(isTV(s) ? { kind: 'tv' } : {}), title: s.title, artist: s.artist, vid: s.need ? '' : s.vid || '', lines: s.lines.map(l => ({ x: l.x, t: l.t == null ? null : Math.round((l.t + (s.off || 0)) * 100) / 100, ...(l.r ? { r: 1 } : {}) })), an: [...new Set(s.lines.map(l => l.x))].map(x => a[x]).filter(Boolean) };
   const u = new TextEncoder().encode(JSON.stringify(o));
   return self.CompressionStream ? 'KASHI1:' + b64(await pipe(u, new CompressionStream('deflate-raw'))) : 'KASHI0:' + b64(u);
 }
@@ -192,8 +192,9 @@ function hostBoot() {
     try {
       const L = await unpackAll($('it').value), o = L[0]; err(''); if (L.length > 1) { $('iw').hidden = false; $('iw').textContent = `${L.length}曲を読み込めました。`; return drawBulk(L); }
       $('iw').hidden = $('iy').hidden = false;
-      $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
+      $('iw').textContent = `読み込めました：${o.title}${o.artist ? '／' + o.artist : ''}（${o.kind === 'tv' ? '番組、' : ''}${o.lines.length}行${A(o.an).length ? '' : '、単語は未解析'}）`;
       $('iy').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent([o.artist, o.title, 'Official Audio'].filter(Boolean).join(' ')); drawCand(A(o.cand)); if (o.vid && !$('iu').value) $('iu').value = 'https://youtu.be/' + o.vid; mark();
+      $('igo').textContent = o.kind === 'tv' ? 'この番組を追加する' : 'この曲を追加する'; if (o.kind === 'tv') { $('iy').hidden = true; const v = vidOf(S(o.vid, 11)); if (v) about(v).then(d => { if (d.ng && vidOf($('iu').value) === v) err(d.msg + '。同じ番組の別の動画を使ってください。'); }); }
     } catch { err('曲のデータとして読めません。Claude版の曲一覧で「書き出す」を押してから、もう一度貼ってください。'); }
   };
   $('imp').onsubmit = async e => {
@@ -210,10 +211,12 @@ function hostBoot() {
   };
   // 保存できたら空、できなければ理由を返す
   const addSong = async (o, vid, id) => {
-    const old = mem['s-' + id], lines = o.lines.slice(0, 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null })).filter(l => l.x); if (!lines.length) return '歌詞が入っていません。';
-    const s = { type: 's', id, title: S(o.title, 120) || '無題の曲', artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines }; if (Number.isFinite(o.lead) && Math.abs(o.lead) < 300 && o.len > 20 && o.len < 1200) { s.lead = o.lead; s.len = o.len; }
+    const old = mem['s-' + id], tv = o.kind === 'tv', lines = o.lines.slice(0, tv ? 5000 : 400).map(l => ({ x: S(l?.x, 400), t: Number.isFinite(l?.t) ? l.t : null, ...(tv && l?.r ? { r: 1 } : {}) })).filter(l => l.x); if (!lines.length) return '歌詞が入っていません。';
+    if (tv && lines.some(l => l.t == null)) return '番組の時間が入っていません。';
+    const s = { type: 's', ...(tv ? { kind: 'tv' } : {}), id, title: S(o.title, 120) || (tv ? '無題の番組' : '無題の曲'), artist: S(o.artist, 120), src: 'yt', vid, off: 0, at: Date.now(), lines }; if (Number.isFinite(o.lead) && Math.abs(o.lead) < 300 && o.len > 20 && o.len < 1200) { s.lead = o.lead; s.len = o.len; }
     // 同じ曲を入れ直したときは、この動画に合わせた時間を残す
     if (old && old.vid === vid && (s.lead == null || old.lead != null) && old.lines.length === lines.length && old.lines.every((l, i) => l.x === lines[i].x && l.t != null)) { s.lines = old.lines; s.off = old.off || 0; if (old.need) s.need = true; }
+    else if (tv && old?.vid === vid) s.off = old.off || 0; // 続きを解析して入れ直しても、この端末で直したずれは残す
     else if (lines.every(l => l.t != null) && o.vid !== vid) s.need = true;
     const an = A(o.an).filter(a => a && Array.isArray(a.w)).map(a => ({ x: S(a.x, 400), ja: S(a.ja, 300), g: A(a.g).map(g => ({ f: S(g.f, 40), m: S(g.m, 60) })), w: a.w.map(w => w && { m: S(w.m, 60), b: S(w.b, 40), bm: S(w.bm, 60), n: S(w.n, 90), p: S(w.p, 40), e: A(w.e).map(x => ({ f: S(x.f, 24), m: S(x.m, 40) })) }) }));
     Object.keys(mem).filter(k => mem[k].type === 'a' && mem[k].song === id).forEach(k => delete mem[k]); mem['a-' + id] = { type: 'a', song: id, items: an };

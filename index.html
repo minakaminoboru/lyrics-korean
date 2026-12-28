@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>歌詞で韓国語</title>
 <meta name="robots" content="noindex">
-<meta name="build" content="65a086bc">
+<meta name="build" content="77a772db">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -107,7 +107,7 @@ input[type=range]{flex:1;height:32px;accent-color:var(--hot);margin:0}
 </style>
 <main id="play" class="view" aria-label="再生">
   <header>
-    <button id="toLib"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.7-1.7L10.9 12l6.3-6.3z"/></svg>曲一覧</button>
+    <button id="toLib"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.7-1.7L10.9 12l6.3-6.3z"/></svg>一覧</button>
     <div id="ttl"><b></b><span></span></div>
     <button id="toFix" aria-label="タイミングを直す" hidden><span class="wide">タイミングを</span>直す</button>
     <button id="toSet"><span class="ko" style="font-weight:700">가</span>表示</button>
@@ -141,6 +141,8 @@ input[type=range]{flex:1;height:32px;accent-color:var(--hot);margin:0}
 .song .del{padding:8px 10px;white-space:nowrap;background:none;color:var(--sub);font-size:14px}
 .voc{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
 .voc b{font-size:20px;color:var(--base)}.voc .k{font-size:13px;color:var(--sub);margin-left:8px}.voc p{font-size:14px;color:var(--sub)}.voc .mm{font-size:16px;color:var(--ink);background:none;padding:0;text-align:left;display:block}
+.sen{align-items:start}.sen b{font-size:19px;color:var(--ink);line-height:1.45}.sen .k{display:block;margin:0}.sen .src{background:none;padding:4px 0;font-size:14px;color:var(--sub);text-align:left;text-decoration:underline;overflow-wrap:anywhere}.sen .row{grid-template-columns:minmax(0,1fr)}#tab button{white-space:nowrap}
+#parts>footer .yl{display:grid;place-items:center;min-height:44px;padding:8px 14px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:14px;text-decoration:none}#keep{position:absolute;right:10px;min-height:0;height:28px;padding:0 12px;border-radius:14px;background:#ffffff2e;color:#fff;font-size:14px;line-height:28px;z-index:1}#keep::after{content:"";position:absolute;inset:-8px}#keep[aria-pressed=true]{background:#fff;color:#4a0d2c;font-weight:700}.ln.on.kp .j{padding-right:84px}.noja .ln.on.kp{padding-bottom:42px}
 .hide .mm:not(.open){color:transparent;background:var(--soft);border-radius:8px;min-width:140px}
 form{display:grid;gap:18px}label,.lab{display:grid;gap:6px;font-weight:700}label small,.lab small{font-weight:400;color:var(--sub);font-size:14px}
 input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-weight:400}
@@ -156,7 +158,7 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--hot);margin:2px 0}
 </style>
 <main id="lib" class="view page">
   <header><h1>歌詞で韓国語</h1><button id="add" class="main">曲を追加</button></header>
-  <div class="seg" id="tab" style="margin:0;max-width:none"><button data-t="songs">曲</button><button data-t="voc">単語帳</button></div>
+  <div class="seg" id="tab" style="margin:0;max-width:none"><button data-t="songs">曲</button><button data-t="tv">番組</button><button data-t="voc">単語帳</button><button data-t="book">文章帳</button></div>
   <button id="inst" class="main" hidden></button>
   <p id="libmsg" role="status" hidden></p>
   <section id="guide" hidden>
@@ -169,17 +171,18 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--hot);margin:2px 0}
   <button id="newv" class="main" hidden>新しい版があります。押すと更新します</button>
   <section id="from">
     <button id="fromb">コピーした曲をここに入れる</button>
-    <p class="msg">Claude版で「書き出す」を押したあとに押します。曲は端末ごとに保存され、ほかの端末で入れた曲は自動では出ません。</p>
-    <p class="msg">更新：<span id="upd">12月28日 0:08</span></p>
+    <p class="msg">Claude版で「書き出す」を押したあとに押します。端末ごとに保存され、ほかの端末で入れたものは自動では出ません。</p>
+    <p class="msg">更新：<span id="upd">12月28日 9:08</span></p>
   </section>
 </main>
 
 <main id="new" class="view page">
-  <header><h1>曲を追加</h1><button id="cancel">やめる</button></header>
+  <header><h1 id="newh">曲を追加</h1><button id="cancel">やめる</button></header>
   <form id="imp">
-    <ol><li>Claude版で曲を作る</li><li>Claude版の曲一覧で「書き出す」を押す（何曲もあるときは、一番下の「全部の曲をまとめて書き出す」）</li><li>ここに戻り「Claudeで作った曲を貼り付ける」を押す</li></ol>
+    <ol id="how2" hidden><li>パソコンでClaude版を開き、「番組」の「番組を追加」で番組を作る</li><li>解析が終わったら、Claude版の番組の一覧で「書き出す」を押す</li><li>ここに戻り「Claudeで作った番組を貼り付ける」を押す</li></ol>
+    <ol id="how1"><li>Claude版で曲を作る</li><li>Claude版の曲一覧で「書き出す」を押す（何曲もあるときは、一番下の「全部の曲をまとめて書き出す」）</li><li>ここに戻り「Claudeで作った曲を貼り付ける」を押す</li></ol>
     <a class="lk" href="https://claude.ai/artifact/D3WinPgKGxVRtG9GSWz3vo" target="_blank" rel="noopener">Claude版を開く</a>
-    <div class="lab"><label for="it">Claudeで作った曲</label>
+    <div class="lab"><label for="it" id="ivn">Claudeで作った曲</label>
       <button type="button" id="ib">Claudeで作った曲を貼り付ける</button>
       <textarea id="it" spellcheck="false" autocomplete="off"></textarea><p id="iw" hidden></p></div>
     <div class="lab" id="iv" hidden><span id="ivt">YouTubeの動画を選ぶ<small>音だけの動画（Official Audio、Topic）は、歌詞の時間が合いやすいです</small></span><div id="ivl" role="group" aria-labelledby="ivt"></div></div>
@@ -187,7 +190,7 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--hot);margin:2px 0}
     <div class="lab" id="iul"><label for="iu">YouTubeのリンク<small>YouTubeの「共有」からコピーしたリンク</small><input id="iu" type="text" inputmode="url" autocomplete="off"></label><a id="iy" class="lk" target="_blank" rel="noopener" hidden>YouTubeでこの曲を探す</a></div>
     <p id="im" class="err" role="alert" hidden></p>
     <button class="main" id="igo">この曲を追加する</button>
-    <p style="font-size:14px;color:var(--sub)">曲と歌詞はこの端末の中だけに保存され、サーバーには送られません。</p>
+    <p style="font-size:14px;color:var(--sub)">曲や番組はこの端末の中だけに保存され、サーバーには送られません。</p>
   </form>
   <form id="f" hidden>
     <div class="lab"><label for="fq">曲を探す<small>曲名、またはApple Musicの共有リンクを入れる</small></label>
@@ -251,7 +254,8 @@ dialog .in{display:grid;gap:14px}dialog .hd{display:flex;align-items:center;gap:
 <script src="kana.js?v=82755c04"></script>
 <script src="demo.js?v=13fe7eda"></script>
 <script src="stub.js?v=af8dd3ba"></script>
-<script src="yt.js?v=a263dce3"></script>
-<script src="app.js?v=0642f0c3"></script>
+<script src="tv.js?v=6074eace"></script>
+<script src="yt.js?v=d9294961"></script>
+<script src="app.js?v=6c108f31"></script>
 </body>
 </html>
